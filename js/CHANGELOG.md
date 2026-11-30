@@ -1,5 +1,11 @@
 # @link-assistant/agent
 
+## 0.27.3
+
+### Patch Changes
+
+- 39c869c: Let OpenAI-compatible gateways opt in to the native Agent session ID on conversation turns with `provider.<id>.options.sendSessionId`. The `x-opencode-session-id` header stays stable across turns and when resuming the same session.
+
 ## 0.27.2
 
 ### Patch Changes
