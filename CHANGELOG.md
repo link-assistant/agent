@@ -44,7 +44,7 @@
 
   References:
   - [Gemini CLI server.ts](https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/code_assist/server.ts)
-  - [Gemini CLI oauth2.ts](https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/code_assist/oauth2.ts)
+  - [Gemini CLI oauth2.ts](https://github.com/google-gemini/gemini-cli/blob/26f050ff10dd90a8c4e6e125effe79d0272aa474/packages/core/src/code_assist/oauth2.ts)
 
 ## 0.6.3
 
