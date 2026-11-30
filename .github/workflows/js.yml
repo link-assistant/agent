@@ -201,8 +201,8 @@ jobs:
         working-directory: js
 
   # Test with Bun (this project is Bun-only)
-  # Only runs unit tests (no external dependencies/API calls)
-  # Integration/e2e tests are in integration-tests.yml and model-tests.yml (manual execution)
+  # Runs tests that require no external APIs. Tests with live providers run
+  # separately in the integration and model workflows.
   test:
     name: Unit Tests (Bun on ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -245,6 +245,11 @@ jobs:
       # doubles in runtime would never be reported (issue #301).
       - name: Run unit tests
         run: bash ../scripts/run-with-budget-warning.sh 600 "Bun test suite" bun run test
+        working-directory: js
+
+      - name: Verify session messages survive a slow provider
+        if: matrix.os == 'ubuntu-24.04'
+        run: bun test ./tests/integration/session-message-timeout.ts
         working-directory: js
 
       - name: Verify packed bash tool with both tree-sitter runtimes
