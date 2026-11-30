@@ -46,6 +46,8 @@ jobs:
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version: '26.x'
@@ -58,6 +60,7 @@ jobs:
         working-directory: js
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: node ../scripts/check-npm-freshness.mjs
 
   cargo-outdated:
