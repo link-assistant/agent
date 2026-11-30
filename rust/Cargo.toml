@@ -11,7 +11,7 @@ categories = ["command-line-utilities", "development-tools"]
 
 [dependencies]
 # CLI argument parsing
-clap = { version = "4.6.7", features = ["derive"] }
+clap = { version = "4.6.10", features = ["derive"] }
 
 # Async runtime
 tokio = { version = "1.54.1", features = ["full"] }
@@ -24,22 +24,17 @@ serde_json = "1.0.154"
 reqwest = { version = "0.13.5", features = ["json", "stream"] }
 
 # Path and file handling
-walkdir = "2.5.0"
+walkdir = "2.5.1"
 glob = "0.3.4"
-regex = "1.13.1"
-ignore = "0.4.34"
-globset = "0.4.21"
+regex = "1.13.2"
+ignore = "0.4.35"
+globset = "0.4.22"
 
 # Unicode normalization (NFC file name lookup, as JS String#normalize)
 unicode-normalization = "0.1"
 
 # Error handling
 thiserror = "2.0.21"
-anyhow = "1.0.104"
-
-# Unique identifiers
-ulid = "3.0.0"
-uuid = { version = "1.29.0", features = ["v4"] }
 
 # Time handling
 chrono = { version = "0.4.45", features = ["serde"] }
@@ -47,9 +42,6 @@ chrono = { version = "0.4.45", features = ["serde"] }
 # Logging
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
-
-# Environment variables
-dotenvy = "0.15.7"
 
 # Process execution
 which = "8.0.6"
@@ -61,7 +53,7 @@ similar = "3.2.1"
 async-trait = "0.1.92"
 
 # Random number generation
-rand = "0.10.3"
+rand = "0.10.4"
 
 # Base64 encoding
 base64 = "0.23.1"
