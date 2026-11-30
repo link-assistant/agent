@@ -51,7 +51,7 @@ function errors(...codes: number[]) {
 export namespace Server {
   const log = Log.create({ service: 'server' });
 
-  const app = new Hono();
+  const app = new Hono<{ Bindings: { server: Bun.Server<unknown> } }>();
   export const App = lazy(() =>
     app
       .onError((err, c) => {
@@ -192,6 +192,8 @@ export namespace Server {
         ),
         validator('json', SessionPrompt.PromptInput.omit({ sessionID: true })),
         async (c) => {
+          // Provider work can keep this response idle beyond Bun's 255s limit.
+          c.env?.server?.timeout(c.req.raw, 0);
           c.status(200);
           c.header('Content-Type', 'application/json');
           return stream(c, async (stream) => {
@@ -243,14 +245,15 @@ export namespace Server {
   );
 
   export function listen(opts: { port: number; hostname: string }) {
-    const server = Bun.serve({
+    const app = App();
+    return Bun.serve({
       port: opts.port,
       hostname: opts.hostname,
-      // Use default idle timeout (255s) instead of 0 (infinite) to prevent
-      // keeping the event loop alive after server.stop(). See #213.
+      // Keep connections subject to a finite timeout by default. See #213.
       idleTimeout: 255,
-      fetch: App().fetch,
+      fetch(request, server) {
+        return app.fetch(request, { server });
+      },
     });
-    return server;
   }
 }
