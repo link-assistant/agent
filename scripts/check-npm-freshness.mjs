@@ -98,8 +98,15 @@ if (
         },
       })
   );
-  process.exitCode = reportFreshness(failures);
   if (failures.length === 0) {
     console.log('All unpinned npm dependencies are current.');
+  } else {
+    process.exitCode = reportFreshness(
+      [
+        ...failures,
+        'Update the direct npm dependencies listed above and refresh the lockfiles.',
+      ],
+      ['js/package.json', 'js/package-lock.json', 'js/bun.lock']
+    );
   }
 }

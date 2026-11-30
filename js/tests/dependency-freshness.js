@@ -1,6 +1,19 @@
 import { describe, expect, test } from 'bun:test';
 import { npmFindings } from '../../scripts/check-npm-freshness.mjs';
 import { cargoFreshness } from '../../scripts/check-cargo-freshness.mjs';
+import { enforceFreshness } from '../../scripts/freshness-policy.mjs';
+
+test('a PR enforces freshness for each changed dependency input', () => {
+  const env = { GITHUB_EVENT_NAME: 'pull_request' };
+  const compare = () => [{ path: 'rust/Cargo.lock' }];
+  expect(enforceFreshness(['rust/Cargo.lock'], env, compare)).toBe(true);
+  expect(enforceFreshness(['js/package.json'], env, compare)).toBe(false);
+  expect(
+    enforceFreshness(['js/bun.lock'], env, () => [
+      { oldPath: 'js/bun.lock', path: 'js/renamed.lock' },
+    ])
+  ).toBe(true);
+});
 
 const outdated = { example: { current: '1.0.0', latest: '1.5.0' } };
 const manifest = {

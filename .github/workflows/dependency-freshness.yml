@@ -6,10 +6,12 @@ on:
     paths:
       - 'scripts/check-pipeline-status.sh'
       - 'scripts/job-cancel-policy.mjs'
+      - 'scripts/pr-comparison.mjs'
       - 'scripts/*freshness*.mjs'
       - 'js/tests/dependency-freshness.js'
       - 'js/package.json'
       - 'js/package-lock.json'
+      - 'js/bun.lock'
       - 'rust/Cargo.toml'
       - 'rust/Cargo.lock'
       - '.github/workflows/dependency-freshness.yml'
@@ -17,10 +19,12 @@ on:
     paths:
       - 'scripts/check-pipeline-status.sh'
       - 'scripts/job-cancel-policy.mjs'
+      - 'scripts/pr-comparison.mjs'
       - 'scripts/*freshness*.mjs'
       - 'js/tests/dependency-freshness.js'
       - 'js/package.json'
       - 'js/package-lock.json'
+      - 'js/bun.lock'
       - 'rust/Cargo.toml'
       - 'rust/Cargo.lock'
       - '.github/workflows/dependency-freshness.yml'
@@ -35,6 +39,8 @@ env:
   GIT_CONFIG_COUNT: '1'
   GIT_CONFIG_KEY_0: init.defaultBranch
   GIT_CONFIG_VALUE_0: main
+  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
 jobs:
   npm-outdated:
@@ -46,6 +52,9 @@ jobs:
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: '26.x'
@@ -69,7 +78,10 @@ jobs:
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v6
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: stable
       # install-action (up to v2.87.30) ships no cargo-outdated manifest, so
