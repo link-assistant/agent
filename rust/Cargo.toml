@@ -35,11 +35,6 @@ unicode-normalization = "0.1"
 
 # Error handling
 thiserror = "2.0.21"
-anyhow = "1.0.104"
-
-# Unique identifiers
-ulid = "3.0.0"
-uuid = { version = "1.29.0", features = ["v4"] }
 
 # Time handling
 chrono = { version = "0.4.45", features = ["serde"] }
@@ -47,9 +42,6 @@ chrono = { version = "0.4.45", features = ["serde"] }
 # Logging
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
-
-# Environment variables
-dotenvy = "0.15.7"
 
 # Process execution
 which = "8.0.6"
