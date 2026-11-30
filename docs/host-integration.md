@@ -48,6 +48,17 @@ LINK_ASSISTANT_AGENT_CONFIG_CONTENT='{"provider":{"formal-ai":{"models":{"formal
   agent --model formal-ai/formal-ai -p "hi"
 ```
 
+## Share the Native Session ID
+
+Set `provider.<id>.options.sendSessionId` to `true` for an OpenAI-compatible gateway that tracks conversation state by session. Agent adds `x-opencode-session-id: ses_…` to conversation requests for that provider. Sharing is off by default.
+
+```bash
+LINK_ASSISTANT_AGENT_CONFIG_CONTENT='{"provider":{"formal-ai":{"options":{"sendSessionId":true}}}}' \
+  agent --model formal-ai/formal-ai -p "hi"
+```
+
+The header matches Agent's native session ID and stays the same across turns and when you resume that session with `--resume <session-id> --no-fork`. A resume that forks the session uses the new session's ID.
+
 ## Do Not Relocate `XDG_CONFIG_HOME`
 
 It is tempting to write `link-assistant-agent/opencode.json` into a scratch directory and point `XDG_CONFIG_HOME` at it. Don't. `XDG_CONFIG_HOME` is not the agent's variable: every tool the agent runs inherits it. `gh` reads its login from `$XDG_CONFIG_HOME/gh/hosts.yml`, `git` reads `$XDG_CONFIG_HOME/git/config`, and so on. Relocate it and the `bash` tool calls in the session run as a stranger — `gh auth status` fails, pushes and PR updates fail, and the session cannot finish its work even though the caller is signed in.

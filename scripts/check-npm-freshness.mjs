@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,15 +45,19 @@ export async function npmFindings(
     }
     const issueUrl = manifest.dependencyPins?.[name];
     if (!issueUrl) {
-      failures.push(
-        `${name}: ${versions.current || 'not installed'} -> ${latest}`
-      );
+      failures.push({
+        name,
+        message: `${name}: ${versions.current || 'not installed'} -> ${latest}`,
+      });
       continue;
     }
     const match =
       /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/issues\/(\d+)$/.exec(issueUrl);
     if (!match) {
-      failures.push(`${name}: invalid issue URL ${issueUrl}`);
+      failures.push({
+        name,
+        message: `${name}: invalid issue URL ${issueUrl}`,
+      });
       continue;
     }
     const response = await fetchIssue(
@@ -66,7 +70,10 @@ export async function npmFindings(
     }
     const issue = await response.json();
     if (issue?.state !== 'open' || issue.pull_request) {
-      failures.push(`${name}: pin issue is not open: ${issueUrl}`);
+      failures.push({
+        name,
+        message: `${name}: pin issue is not open: ${issueUrl}`,
+      });
     } else {
       console.log(
         `${name}: pinned at ${versions.current}; latest ${latest} (${issueUrl})`
@@ -76,13 +83,39 @@ export async function npmFindings(
   return failures;
 }
 
+export function isInheritedNpmFinding(name, version, manifest, base) {
+  const dependencySections = [
+    'dependencies',
+    'devDependencies',
+    'optionalDependencies',
+    'peerDependencies',
+  ];
+  return (
+    Boolean(version) &&
+    base.lock.packages[`node_modules/${name}`]?.version === version &&
+    dependencySections.some((section) => base.manifest[section]?.[name]) &&
+    dependencySections.every(
+      (section) => base.manifest[section]?.[name] === manifest[section]?.[name]
+    ) &&
+    base.manifest.dependencyPins?.[name] === manifest.dependencyPins?.[name]
+  );
+}
+
+function readBaseJson(sha, filename) {
+  return JSON.parse(
+    execFileSync('git', ['show', `${sha}:js/${filename}`], { encoding: 'utf8' })
+  );
+}
+
 if (
   process.argv[1] &&
   fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
 ) {
-  const failures = await npmFindings(
-    JSON.parse(readFileSync('package.json', 'utf8')),
-    npm(['outdated']),
+  const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
+  const outdated = npm(['outdated']);
+  const findings = await npmFindings(
+    manifest,
+    outdated,
     (name) => {
       const tag = npm(['view', name, 'dist-tags.latest']);
       return Array.isArray(tag) ? tag.at(-1) : tag;
@@ -98,15 +131,29 @@ if (
         },
       })
   );
-  if (failures.length === 0) {
+  const baseSha = process.env.PR_BASE_SHA;
+  const base =
+    process.env.GITHUB_EVENT_NAME === 'pull_request' && baseSha
+      ? {
+          manifest: readBaseJson(baseSha, 'package.json'),
+          lock: readBaseJson(baseSha, 'package-lock.json'),
+        }
+      : undefined;
+  const failures = [];
+  for (const { name, message } of findings) {
+    if (
+      base &&
+      isInheritedNpmFinding(name, outdated[name].current, manifest, base)
+    ) {
+      console.error(
+        `::warning::Dependency freshness finding inherited from the base branch. ${message}`
+      );
+    } else {
+      failures.push(message);
+    }
+  }
+  process.exitCode = reportFreshness(failures);
+  if (findings.length === 0) {
     console.log('All unpinned npm dependencies are current.');
-  } else {
-    process.exitCode = reportFreshness(
-      [
-        ...failures,
-        'Update the direct npm dependencies listed above and refresh the lockfiles.',
-      ],
-      ['js/package.json', 'js/package-lock.json', 'js/bun.lock']
-    );
   }
 }

@@ -32,7 +32,6 @@ export function cargoFreshness(
   return result.status === 10
     ? reportFreshness(
         ['Update the direct Rust dependencies listed above.'],
-        ['rust/Cargo.toml', 'rust/Cargo.lock'],
         env,
         log
       )
