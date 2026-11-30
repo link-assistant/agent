@@ -62,6 +62,7 @@ export namespace Provider {
         ) => Promise<any>;
         sdkOptions?: ParityLoaders.LoaderResult['sdkOptions'];
         options: Record<string, any>;
+        sendSessionId?: boolean;
       };
     } = {};
     const models = new Map<
@@ -390,7 +391,12 @@ export namespace Provider {
 
     // load config
     for (const [providerID, provider] of configProviders) {
-      mergeProvider(providerID, provider.options ?? {}, 'config');
+      // Session ID sharing is Agent request metadata, separate from SDK options.
+      const { sendSessionId, ...options } = provider.options ?? {};
+      mergeProvider(providerID, options, 'config');
+      if (sendSessionId && providers[providerID]) {
+        providers[providerID].sendSessionId = true;
+      }
     }
 
     for (const [providerID, provider] of Object.entries(providers)) {

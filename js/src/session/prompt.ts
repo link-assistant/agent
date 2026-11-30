@@ -967,6 +967,7 @@ export namespace SessionPrompt {
         log.info(() => ({ message: '=== END VERBOSE ===' }));
       }
 
+      const provider = await Provider.getProvider(model.providerID);
       const result = await processor.process(() =>
         streamText({
           timeout: {
@@ -1006,6 +1007,9 @@ export namespace SessionPrompt {
                 }
               : undefined),
             ...(model.info?.headers ?? {}),
+            ...(provider?.sendSessionId
+              ? { 'x-opencode-session-id': sessionID }
+              : undefined),
           },
           // set to 0, we handle loop
           maxRetries: 0,
