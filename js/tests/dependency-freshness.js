@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { npmFindings } from '../../scripts/check-npm-freshness.mjs';
+import {
+  isInheritedNpmFinding,
+  npmFindings,
+} from '../../scripts/check-npm-freshness.mjs';
 import { cargoFreshness } from '../../scripts/check-cargo-freshness.mjs';
 
 const outdated = { example: { current: '1.0.0', latest: '1.5.0' } };
@@ -37,10 +40,15 @@ describe('npm freshness regression', () => {
     ]) {
       expect(
         await npmFindings(manifest, outdated, () => '2.0.0', issue(data))
-      ).toEqual([expect.stringContaining('pin issue is not open')]);
+      ).toEqual([
+        {
+          name: 'example',
+          message: expect.stringContaining('pin issue is not open'),
+        },
+      ]);
     }
     expect(await npmFindings({}, outdated, () => '2.0.0', issue({}))).toEqual([
-      'example: 1.0.0 -> 2.0.0',
+      { name: 'example', message: 'example: 1.0.0 -> 2.0.0' },
     ]);
   });
   test('registry/API errors stay errors rather than being downgraded to drift', async () => {
@@ -50,6 +58,45 @@ describe('npm freshness regression', () => {
     await expect(
       npmFindings({}, outdated, () => undefined, issue({}))
     ).rejects.toThrow('invalid latest');
+  });
+  test('only identical direct dependencies and pins are inherited from the PR base', () => {
+    const current = {
+      ...manifest,
+      dependencies: { example: '^1.0.0' },
+    };
+    const base = {
+      manifest: current,
+      lock: { packages: { 'node_modules/example': { version: '1.0.0' } } },
+    };
+    expect(isInheritedNpmFinding('example', '1.0.0', current, base)).toBe(true);
+    expect(isInheritedNpmFinding('example', '1.0.1', current, base)).toBe(
+      false
+    );
+    expect(isInheritedNpmFinding('example', undefined, current, base)).toBe(
+      false
+    );
+    expect(
+      isInheritedNpmFinding(
+        'example',
+        '1.0.0',
+        { dependencies: current.dependencies },
+        base
+      )
+    ).toBe(false);
+    expect(
+      isInheritedNpmFinding(
+        'example',
+        '1.0.0',
+        { ...current, dependencies: { example: '^1.0.1' } },
+        base
+      )
+    ).toBe(false);
+    expect(
+      isInheritedNpmFinding('example', '1.0.0', current, {
+        ...base,
+        manifest: {},
+      })
+    ).toBe(false);
   });
 });
 

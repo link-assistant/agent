@@ -871,6 +871,12 @@ export namespace Config {
                 .object({
                   apiKey: z.string().optional(),
                   baseURL: z.string().optional(),
+                  sendSessionId: z
+                    .boolean()
+                    .optional()
+                    .describe(
+                      'Send the native Agent session ID in the x-opencode-session-id header on conversation turns. Defaults to false.'
+                    ),
                   enterpriseUrl: z
                     .string()
                     .optional()
