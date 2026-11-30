@@ -1,5 +1,11 @@
 # @link-assistant/agent
 
+## 0.27.4
+
+### Patch Changes
+
+- 3390c7a: Allow session message requests to complete when provider work keeps the HTTP response idle for more than 255 seconds.
+
 ## 0.27.3
 
 ### Patch Changes
