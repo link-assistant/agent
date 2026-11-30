@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [0.11.2] - 2026-11-30
+
+### Security
+
+- Update the locked `url` dependency to 2.5.9 to address RUSTSEC-2026-0592.
+
 ## [0.11.1] - 2026-11-07
 
 ### Fixed
