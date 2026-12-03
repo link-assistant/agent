@@ -30,8 +30,11 @@ test('publishes the built-in prompts, schema constraints, and tool availability 
     'agent.tool-read-only',
     'agent.denied',
   ]);
+  const todoReadPrompt = await Bun.file(
+    new URL('../src/tool/todoread.txt', import.meta.url)
+  ).text();
   expect(readValue(links, 'agent.tool.todoread.prompt')).toBe(
-    await Bun.file(new URL('../src/tool/todoread.txt', import.meta.url)).text()
+    todoReadPrompt.replaceAll('\r\n', '\n')
   );
   expect(readValue(links, 'agent.tool.task.parameters')).toMatchObject({
     type: 'object',

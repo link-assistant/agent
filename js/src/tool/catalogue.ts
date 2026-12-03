@@ -53,11 +53,9 @@ export async function buildToolCatalogue() {
     }
     links.set(`${id}.prompt-link`, [id, `${id}.prompt`]);
     links.set(`${id}.parameters-link`, [id, `${id}.parameters`]);
-    writeValue(
-      links,
-      `${id}.prompt`,
-      promptTemplates[tool.id] ?? definition.description
-    );
+    const prompt = promptTemplates[tool.id] ?? definition.description;
+    // Keep the published catalogue reproducible when Git checks out CRLF.
+    writeValue(links, `${id}.prompt`, prompt.replaceAll('\r\n', '\n'));
     // The canonical schema describes inputs before provider-specific transforms.
     writeValue(
       links,
