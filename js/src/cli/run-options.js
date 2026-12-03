@@ -29,6 +29,18 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
       default: 'opencode',
       choices: ['opencode', 'claude'],
     })
+    .option('json-schema', {
+      type: 'string',
+      requiresArg: true,
+      description:
+        'Require a schema-valid final answer. Accepts a JSON Schema file or inline JSON.',
+    })
+    .option('lino-schema', {
+      type: 'string',
+      requiresArg: true,
+      description:
+        'Require a structured final answer with a Links Notation schema file or inline schema.',
+    })
     .option('output-format', {
       type: 'string',
       description:

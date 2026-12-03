@@ -165,6 +165,14 @@ export namespace Session {
         error: MessageV2.Assistant.shape.error,
       })
     ),
+    StructuredOutput: Bus.event(
+      'session.structured_output',
+      z.object({
+        sessionID: z.string(),
+        output: z.json(),
+        lino: z.string().optional(),
+      })
+    ),
   };
 
   export const create = fn(
