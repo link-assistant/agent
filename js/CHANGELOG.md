@@ -1,5 +1,11 @@
 # @link-assistant/agent
 
+## 0.28.0
+
+### Minor Changes
+
+- 545c4ce: Add validated final output with `--json-schema` or `--lino-schema`. Use the model's native schema response format when available, or require a final `structured_output` tool call. Emit the validated result as a `structured_output` event.
+
 ## 0.27.4
 
 ### Patch Changes
