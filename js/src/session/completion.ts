@@ -118,6 +118,7 @@ export function completionSettings(input: {
       );
     } else if (openai || compatible) {
       adjustedOptions['reasoningEffort'] = effort;
+      if (openai) delete adjustedOptions['reasoningEffortUpdate'];
     } else if (openrouter) {
       const { max_tokens: _budget, ...previous } =
         adjustedOptions['reasoning'] ?? {};
@@ -148,6 +149,13 @@ export function completionSettings(input: {
       delete adjustedOptions['reasoningEffort'];
       delete adjustedOptions['reasoning'];
       if (bedrock) delete adjustedOptions['reasoningConfig'];
+      if (npm === '@ai-sdk/alibaba') {
+        delete adjustedOptions['enableThinking'];
+        delete adjustedOptions['thinkingBudget'];
+      }
+      if (npm === '@ai-sdk/cohere' || npm === '@ai-sdk/deepseek') {
+        delete adjustedOptions['thinking'];
+      }
       if (google) {
         const {
           thinkingBudget: _budget,
@@ -155,7 +163,8 @@ export function completionSettings(input: {
           ...thinking
         } = adjustedOptions['thinkingConfig'] ?? {};
         adjustedOptions['thinkingConfig'] = thinking;
-        if (effort === 'medium' && apiModelID.startsWith('gemini-3-pro')) {
+        // https://ai.google.dev/gemini-api/docs/thinking
+        if (effort === 'medium' && apiModelID === 'gemini-3-pro-preview') {
           reasoning = 'high';
           warn(
             'reasoning-effort',
@@ -179,13 +188,11 @@ export function completionSettings(input: {
         'The local model does not enforce a token limit.'
       );
     }
-    // These adapters allow raw provider options to override the SDK limit.
-    if (openai || compatible || openrouter) {
-      delete adjustedOptions['maxCompletionTokens'];
-      delete adjustedOptions['max_completion_tokens'];
-      delete adjustedOptions['max_output_tokens'];
-      delete adjustedOptions['max_tokens'];
-    }
+    // Raw provider options can take precedence over the shared SDK limit.
+    delete adjustedOptions['maxCompletionTokens'];
+    delete adjustedOptions['max_completion_tokens'];
+    delete adjustedOptions['max_output_tokens'];
+    delete adjustedOptions['max_tokens'];
   }
 
   if (anthropic && adjustedOptions[thinkingOption]?.type === 'enabled') {

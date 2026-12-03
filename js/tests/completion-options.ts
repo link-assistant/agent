@@ -9,16 +9,19 @@ const cli = join(import.meta.dir, '../src/index.js');
 
 async function runWithProvider(input: {
   npm?: string;
+  providerID?: string;
   model?: string;
   reasoning?: boolean;
   context?: number;
   output?: number;
   options?: Record<string, unknown>;
   outputTokens?: number;
+  toolCall?: boolean;
   args: string[];
   messages?: string[];
 }) {
   const model = input.model ?? 'mock-model';
+  const providerID = input.providerID ?? 'completion-test';
   const requests: Record<string, any>[] = [];
   const dir = await mkdtemp(join(tmpdir(), 'agent-completion-options-'));
   const catalogue = join(dir, 'models.json');
@@ -30,6 +33,7 @@ async function runWithProvider(input: {
       if (request.method !== 'POST') return new Response(null, { status: 404 });
       requests.push(await request.json());
       const outputTokens = input.outputTokens ?? 1;
+      const toolCall = input.toolCall && requests.length === 1;
       const body = new URL(request.url).pathname.endsWith('/messages')
         ? [
             {
@@ -64,11 +68,29 @@ async function runWithProvider(input: {
             { type: 'message_stop' },
           ]
         : [
-            {
-              delta: { role: 'assistant', content: 'Hello' },
-              finish_reason: null,
-            },
-            { delta: {}, finish_reason: 'stop' },
+            toolCall
+              ? {
+                  delta: {
+                    role: 'assistant',
+                    tool_calls: [
+                      {
+                        index: 0,
+                        id: 'call_mock',
+                        type: 'function',
+                        function: {
+                          name: 'glob',
+                          arguments: JSON.stringify({ pattern: '*.txt' }),
+                        },
+                      },
+                    ],
+                  },
+                  finish_reason: null,
+                }
+              : {
+                  delta: { role: 'assistant', content: 'Hello' },
+                  finish_reason: null,
+                },
+            { delta: {}, finish_reason: toolCall ? 'tool_calls' : 'stop' },
           ].map((choice) => ({
             id: 'chatcmpl-mock',
             object: 'chat.completion.chunk',
@@ -95,7 +117,7 @@ async function runWithProvider(input: {
         process.execPath,
         cli,
         '--model',
-        `completion-test/${model}`,
+        `${providerID}/${model}`,
         '--no-interactive',
         '--no-auto-merge-queued-messages',
         '--no-summarize-session',
@@ -127,7 +149,7 @@ async function runWithProvider(input: {
         LINK_ASSISTANT_AGENT_CONFIG_CONTENT: JSON.stringify({
           disabled_providers: ['opencode', 'kilo'],
           provider: {
-            'completion-test': {
+            [providerID]: {
               npm: input.npm ?? '@ai-sdk/openai-compatible',
               options: {
                 baseURL: new URL('/v1', server.url).href,
@@ -137,6 +159,7 @@ async function runWithProvider(input: {
                 [model]: {
                   name: model,
                   reasoning: input.reasoning ?? true,
+                  tool_call: input.toolCall,
                   options: input.options,
                   limit: {
                     context: input.context ?? 128_000,
@@ -285,6 +308,42 @@ test('adaptive Anthropic models receive the requested effort without a fixed thi
     max_tokens: 250,
   });
   expect(requests[0].thinking).not.toHaveProperty('budget_tokens');
+}, 20_000);
+
+test('Alibaba effort overrides a configured thinking toggle and budget', async () => {
+  const { requests } = await runWithProvider({
+    npm: '@ai-sdk/alibaba',
+    providerID: 'alibaba',
+    model: 'qwen3-max',
+    options: { enableThinking: false, thinkingBudget: 10 },
+    args: ['--no-server', '--reasoning-effort', 'high'],
+  });
+  expect(requests).toHaveLength(1);
+  expect(requests[0].enable_thinking).toBe(true);
+  expect(requests[0].thinking_budget).toBeGreaterThan(10);
+}, 20_000);
+
+test('a follow-up request after a tool call preserves both options', async () => {
+  const { requests } = await runWithProvider({
+    toolCall: true,
+    args: [
+      '--no-server',
+      '--reasoning-effort',
+      'medium',
+      '--max-output-tokens',
+      '200',
+    ],
+  });
+  expect(requests).toHaveLength(2);
+  for (const request of requests) {
+    expect(request).toMatchObject({
+      reasoning_effort: 'medium',
+      max_tokens: 200,
+    });
+  }
+  expect(requests[1].messages).toContainEqual(
+    expect.objectContaining({ role: 'tool', tool_call_id: 'call_mock' })
+  );
 }, 20_000);
 
 test('unsupported effort and a provider exceeding the cap produce Claude JSON warnings', async () => {
