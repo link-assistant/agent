@@ -47,6 +47,17 @@ export function outputBusEvent({
   onError,
   onIdle,
 }) {
+  if (
+    event.type === 'session.structured_output' &&
+    event.properties.sessionID === sessionID
+  ) {
+    eventHandler.output({
+      type: 'structured_output',
+      timestamp: Date.now(),
+      ...event.properties,
+    });
+  }
+
   // Output events in selected JSON format
   if (event.type === 'message.part.updated') {
     const part = event.properties.part;

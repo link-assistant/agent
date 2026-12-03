@@ -19,6 +19,10 @@ import { fn } from '../util/fn';
 import { Storage } from '../storage/storage';
 import { isUnreachableNetworkError } from '../util/network-error';
 import { STATUS_CODES } from 'node:http';
+import {
+  StructuredOutputError,
+  StructuredOutputSpec,
+} from './structured-output';
 
 export namespace MessageV2 {
   export const OutputLengthError = NamedError.create(
@@ -511,6 +515,7 @@ export namespace MessageV2 {
     system: z.string().optional(),
     appendSystem: z.string().optional(),
     temperature: z.number().optional(),
+    structuredOutput: StructuredOutputSpec.optional(),
     tools: z.record(z.string(), z.boolean()).optional(),
   }).meta({
     ref: 'UserMessage',
@@ -555,9 +560,11 @@ export namespace MessageV2 {
         SocketConnectionError.Schema,
         TimeoutError.Schema,
         RetryTimeoutExceededError.Schema,
+        StructuredOutputError.Schema,
       ])
       .optional(),
     parentID: z.string(),
+    structuredOutput: z.json().optional(),
     modelID: z.string(),
     providerID: z.string(),
     mode: z.string(),
@@ -1176,6 +1183,8 @@ export namespace MessageV2 {
         ).toObject();
       case MessageV2.OutputLengthError.isInstance(e):
         return e;
+      case StructuredOutputError.isInstance(e):
+        return e.toObject();
       case LoadAPIKeyError.isInstance(e):
         return new MessageV2.AuthError(
           {

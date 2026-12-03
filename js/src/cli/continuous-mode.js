@@ -257,7 +257,8 @@ export async function runContinuousServerMode(
   appendSystemMessage,
   jsonStandard,
   compactionModel,
-  temperature
+  temperature,
+  structuredOutput
 ) {
   // Check both CLI flag and environment variable for compact JSON mode
   const compactJson = argv['compact-json'] === true || config.compactJson;
@@ -389,6 +390,7 @@ export async function runContinuousServerMode(
             system: currentSystemMessage,
             appendSystem: currentAppendSystemMessage,
             temperature,
+            structuredOutput,
           }),
         }
       )
@@ -513,7 +515,8 @@ export async function runContinuousDirectMode(
   appendSystemMessage,
   jsonStandard,
   compactionModel,
-  temperature
+  temperature,
+  structuredOutput
 ) {
   // Check both CLI flag and environment variable for compact JSON mode
   const compactJson = argv['compact-json'] === true || config.compactJson;
@@ -626,6 +629,7 @@ export async function runContinuousDirectMode(
         system: currentSystemMessage,
         appendSystem: currentAppendSystemMessage,
         temperature,
+        structuredOutput,
       }).catch((error) => {
         hasError = true;
         eventHandler.output({

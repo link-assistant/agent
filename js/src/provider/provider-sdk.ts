@@ -58,6 +58,12 @@ export async function getSDK(
     ) {
       options['includeUsage'] = true;
     }
+    if (
+      pkg === '@ai-sdk/openai-compatible' &&
+      model.structured_output !== undefined
+    ) {
+      options['supportsStructuredOutputs'] = model.structured_output;
+    }
     const key = Bun.hash.xxHash32(JSON.stringify({ pkg, options }));
     const existing = s.sdk.get(key);
     if (existing) return existing;

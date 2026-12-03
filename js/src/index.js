@@ -14,6 +14,7 @@ import { Instance } from './project/instance.ts';
 import { Log } from './util/log.ts';
 import { parseModelConfig } from './cli/model-config.js';
 import { buildRunOptions } from './cli/run-options.js';
+import { readOutputSchema } from './cli/output-schema.ts';
 // Bus is used via createBusEventSubscription in event-handler.js
 import { Session } from './session/index.ts';
 import { SessionPrompt } from './session/prompt.ts';
@@ -323,7 +324,8 @@ async function runAgentMode(argv, request) {
           appendSystemMessage,
           jsonStandard,
           compactionModel,
-          argv.temperature
+          argv.temperature,
+          argv.structuredOutput
         );
       } else {
         // DIRECT MODE: Run everything in single process
@@ -336,7 +338,8 @@ async function runAgentMode(argv, request) {
           appendSystemMessage,
           jsonStandard,
           compactionModel,
-          argv.temperature
+          argv.temperature,
+          argv.structuredOutput
         );
       }
     },
@@ -411,7 +414,8 @@ async function runContinuousAgentMode(argv) {
           appendSystemMessage,
           jsonStandard,
           compactionModel,
-          argv.temperature
+          argv.temperature,
+          argv.structuredOutput
         );
       } else {
         // DIRECT MODE: Run everything in single process
@@ -423,7 +427,8 @@ async function runContinuousAgentMode(argv) {
           appendSystemMessage,
           jsonStandard,
           compactionModel,
-          argv.temperature
+          argv.temperature,
+          argv.structuredOutput
         );
       }
     },
@@ -453,7 +458,8 @@ async function runServerMode(
   appendSystemMessage,
   jsonStandard,
   compactionModel,
-  temperature
+  temperature,
+  structuredOutput
 ) {
   const compactJson = argv['compact-json'] === true;
 
@@ -525,6 +531,7 @@ async function runServerMode(
           system: systemMessage,
           appendSystem: appendSystemMessage,
           temperature,
+          structuredOutput,
         }),
       }
     )
@@ -567,7 +574,8 @@ async function runDirectMode(
   appendSystemMessage,
   jsonStandard,
   compactionModel,
-  temperature
+  temperature,
+  structuredOutput
 ) {
   const compactJson = argv['compact-json'] === true;
 
@@ -623,6 +631,7 @@ async function runDirectMode(
       system: systemMessage,
       appendSystem: appendSystemMessage,
       temperature,
+      structuredOutput,
     }).catch((error) => {
       hasError = true;
       eventHandler.output({
@@ -671,6 +680,15 @@ async function main() {
         describe: 'Run agent in interactive or stdin mode (default)',
         builder: buildRunOptions,
         handler: async (argv) => {
+          argv.structuredOutput = await readOutputSchema(
+            argv['json-schema'],
+            argv['lino-schema']
+          );
+          if (argv.structuredOutput && config.dryRun) {
+            throw new Error(
+              'Structured output requires a model and cannot be used with --dry-run.'
+            );
+          }
           // Check both CLI flag and environment variable for compact JSON mode
           const compactJson =
             argv['compact-json'] === true || config.compactJson;

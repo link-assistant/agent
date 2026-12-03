@@ -5,6 +5,7 @@ import {
   type Tool as AITool,
   APICallError,
   JSONParseError,
+  ToolChoiceViolationError,
 } from 'ai';
 import { Log } from '../util/log';
 import { Identifier } from '../id/id';
@@ -18,6 +19,11 @@ import { SessionRetry } from './retry';
 import { SessionStatus } from './status';
 import { config, isVerbose } from '../config/config';
 import { SessionCompaction } from './compaction';
+import {
+  nativeOutputRejected,
+  StructuredOutputError,
+  type structuredOutputStep,
+} from './structured-output';
 import { SSEUsageExtractor } from '../util/sse-usage-extractor';
 import { Tool } from '../tool/tool';
 
@@ -148,18 +154,35 @@ export namespace SessionProcessor {
       partFromToolCall(toolCallID: string) {
         return toolcalls[toolCallID];
       },
-      async process(fn: () => StreamTextResult<Record<string, AITool>, never>) {
+      async process(
+        fn: () => Pick<
+          StreamTextResult<Record<string, AITool>, never>,
+          'stream' | 'text' | 'toolCalls' | 'finishReason'
+        >,
+        structured?: ReturnType<typeof structuredOutputStep> & {
+          canUseTool: boolean;
+        }
+      ) {
         log.info(() => ({ message: 'process' }));
         while (true) {
           // Outside the try so cleanup can finalize parts left open by an
           // interrupted stream (upstream #16776).
           let currentText: MessageV2.TextPart | undefined;
           let reasoningMap: Record<string, MessageV2.ReasoningPart> = {};
+          let output:
+            ReturnType<NonNullable<typeof structured>['read']> | undefined;
           try {
             const stream = fn();
 
             for await (const value of stream.stream) {
               input.abort.throwIfAborted();
+              if (
+                structured &&
+                (value.type.startsWith('text-') ||
+                  value.type.startsWith('tool-'))
+              ) {
+                continue;
+              }
               switch (value.type) {
                 case 'start':
                   SessionStatus.set(input.sessionID, { type: 'busy' });
@@ -704,12 +727,39 @@ export namespace SessionProcessor {
                   continue;
               }
             }
+            if (structured) {
+              input.abort.throwIfAborted();
+              output = structured.read({
+                text: await stream.text,
+                finishReason: await stream.finishReason,
+                toolCalls: await stream.toolCalls,
+              });
+            }
           } catch (e) {
+            if (
+              structured?.mode === 'native' &&
+              structured.canUseTool &&
+              nativeOutputRejected(e)
+            ) {
+              log.info(() => ({
+                message:
+                  'provider rejected native schema, trying the forced output tool',
+                sessionID: input.sessionID,
+              }));
+              input.assistantMessage.time.completed = Date.now();
+              await Session.updateMessage(input.assistantMessage);
+              return 'retry-structured-with-tool';
+            }
             log.error(() => ({ message: 'process', error: e }));
 
-            let error = MessageV2.fromError(e, {
-              providerID: input.providerID,
-            });
+            let error =
+              structured?.mode === 'tool' &&
+              ToolChoiceViolationError.isInstance(e)
+                ? new StructuredOutputError({
+                    message:
+                      'Invalid structured output: expected one complete structured_output tool call.',
+                  }).toObject()
+                : MessageV2.fromError(e, { providerID: input.providerID });
 
             // Check for AI SDK usage-related TypeErrors. These usually come
             // from provider adapters after malformed/incomplete usage data, so
@@ -925,8 +975,30 @@ export namespace SessionProcessor {
               });
             }
           }
+          if (output) {
+            input.assistantMessage.structuredOutput = output.output;
+            await Session.updatePart({
+              id: Identifier.address(
+                'part',
+                input.assistantMessage.id,
+                'structured-output'
+              ),
+              messageID: input.assistantMessage.id,
+              sessionID: input.sessionID,
+              type: 'text',
+              text: JSON.stringify(output.output),
+              time: { start: end, end },
+            });
+          }
           input.assistantMessage.time.completed = Date.now();
           await Session.updateMessage(input.assistantMessage);
+          if (output) {
+            Bus.publish(Session.Event.StructuredOutput, {
+              sessionID: input.sessionID,
+              ...output,
+            });
+            return 'stop';
+          }
           if (blocked) return 'stop';
           if (needsCompaction) return 'compact';
           if (input.assistantMessage.error) return 'stop';

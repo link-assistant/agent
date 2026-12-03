@@ -42,6 +42,15 @@ import { SessionStatus } from './status';
 import { Tool } from '../tool/tool';
 import { processResult } from '../tool/process-result';
 import {
+  compileOutputSchema,
+  nativeOutputRejected,
+  StructuredOutputError,
+  StructuredOutputSpec,
+  structuredOutputStep,
+  supportsNativeOutput,
+} from './structured-output';
+import {
+  capOutputTokensToContext,
   resolveModel,
   resolveSystemPrompt,
   resolveTools,
@@ -53,45 +62,6 @@ import {
 export namespace SessionPrompt {
   const log = Log.create({ service: 'session.prompt' });
   export const OUTPUT_TOKEN_MAX = 32_000;
-
-  /**
-   * Cap maxOutputTokens so that estimated input + output never exceeds
-   * the model's context limit. This prevents "context length exceeded" errors
-   * when the conversation has grown close to the model's limit.
-   *
-   * Returns at least 1024 tokens to avoid degenerate cases.
-   * Returns baseMaxOutput unchanged if contextLimit is 0 (unknown).
-   * @see https://github.com/link-assistant/agent/issues/249
-   */
-  function capOutputTokensToContext(input: {
-    baseMaxOutput: number;
-    contextLimit: number;
-    estimatedInputTokens: number;
-  }): number {
-    if (input.contextLimit <= 0) return input.baseMaxOutput;
-    const available = input.contextLimit - input.estimatedInputTokens;
-    if (available < 1024) {
-      log.warn(() => ({
-        message:
-          'estimated input tokens near or exceeding context limit — capping output to 1024',
-        contextLimit: input.contextLimit,
-        estimatedInputTokens: input.estimatedInputTokens,
-        available,
-      }));
-      return 1024;
-    }
-    const capped = Math.min(input.baseMaxOutput, available);
-    if (capped < input.baseMaxOutput) {
-      log.info(() => ({
-        message: 'capped maxOutputTokens to fit within context limit',
-        baseMaxOutput: input.baseMaxOutput,
-        cappedMaxOutput: capped,
-        contextLimit: input.contextLimit,
-        estimatedInputTokens: input.estimatedInputTokens,
-      }));
-    }
-    return capped;
-  }
 
   const state = Instance.state(
     () => {
@@ -150,6 +120,16 @@ export namespace SessionPrompt {
     system: z.string().optional(),
     appendSystem: z.string().optional(),
     temperature: z.number().optional(),
+    structuredOutput: StructuredOutputSpec.superRefine((spec, ctx) => {
+      try {
+        compileOutputSchema(spec.schema);
+      } catch (error) {
+        ctx.addIssue({
+          code: 'custom',
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }).optional(),
     tools: z.record(z.string(), z.boolean()).optional(),
     parts: z.array(
       z.discriminatedUnion('type', [
@@ -332,6 +312,8 @@ export namespace SessionPrompt {
     using _ = defer(() => cancel(sessionID));
 
     let step = 0;
+    let finalizingUserID: string | undefined;
+    let forceToolForUserID: string | undefined;
     while (true) {
       log.info(() => ({ message: 'loop', step, sessionID }));
       if (abort.aborted) break;
@@ -427,8 +409,14 @@ export namespace SessionPrompt {
           });
           break;
         }
-        log.info(() => ({ message: 'exiting loop', sessionID }));
-        break;
+        if (
+          !lastUser.structuredOutput ||
+          lastAssistant.structuredOutput !== undefined
+        ) {
+          log.info(() => ({ message: 'exiting loop', sessionID }));
+          break;
+        }
+        finalizingUserID = lastUser.id;
       }
 
       step++;
@@ -789,6 +777,36 @@ export namespace SessionPrompt {
         continue;
       }
 
+      const canUseTool = model.info?.tool_call !== false;
+      const spec = lastUser.structuredOutput;
+      const finalizing =
+        spec && (finalizingUserID === lastUser.id || !canUseTool);
+      const native =
+        finalizing &&
+        forceToolForUserID !== lastUser.id &&
+        supportsNativeOutput(model);
+      if (finalizing && !native && !canUseTool) {
+        Bus.publish(Session.Event.Error, {
+          sessionID,
+          error: new StructuredOutputError({
+            message:
+              'The selected model supports neither a native JSON Schema response nor a forced output tool.',
+          }).toObject(),
+        });
+        break;
+      }
+      const structured =
+        spec && finalizing
+          ? structuredOutputStep(spec, native ? 'native' : 'tool')
+          : undefined;
+      if (structured) {
+        log.info(() => ({
+          message: 'requesting final structured output',
+          sessionID,
+          mode: structured.mode,
+        }));
+      }
+
       // normal processing
       const agent = await Agent.get(lastUser.agent);
       msgs = insertReminders({
@@ -836,13 +854,15 @@ export namespace SessionPrompt {
         system: lastUser.system,
         appendSystem: lastUser.appendSystem,
       });
-      const tools = await resolveTools({
-        agent,
-        sessionID,
-        model: lastUser.model,
-        tools: lastUser.tools,
-        processor,
-      });
+      const tools = structured
+        ? {}
+        : await resolveTools({
+            agent,
+            sessionID,
+            model: lastUser.model,
+            tools: lastUser.tools,
+            processor,
+          });
       const params = {
         temperature:
           lastUser.temperature != null
@@ -987,13 +1007,19 @@ export namespace SessionPrompt {
       }
 
       const provider = await Provider.getProvider(model.providerID);
-      const result = await processor.process(() =>
+      const generateStep = () =>
         streamText({
           timeout: {
             chunkMs: config.streamChunkTimeoutMs,
             stepMs: config.streamStepTimeoutMs,
           },
           onError(error) {
+            if (
+              structured?.mode === 'native' &&
+              canUseTool &&
+              nativeOutputRejected(error.error)
+            )
+              return;
             log.error(() => ({ message: 'stream error', error }));
           },
           async experimental_repairToolCall(input) {
@@ -1054,9 +1080,22 @@ export namespace SessionPrompt {
           stopWhen: isStepCount(1),
           temperature: params.temperature,
           topP: params.topP,
-          instructions: system.map((content) => ({ role: 'system', content })),
-          messages: safeModelMessages,
-          tools: model.info?.tool_call === false ? undefined : tools,
+          instructions: system.map((content) => ({
+            role: 'system',
+            content,
+          })),
+          messages: structured
+            ? [
+                ...safeModelMessages,
+                {
+                  role: 'user',
+                  content:
+                    'Produce the final answer to my request in the required structured format, using the conversation and completed tool results.',
+                },
+              ]
+            : safeModelMessages,
+          tools: canUseTool && !structured ? tools : undefined,
+          ...structured?.request,
           model: wrapLanguageModel({
             model: model.language,
             middleware: [
@@ -1076,8 +1115,16 @@ export namespace SessionPrompt {
               },
             ],
           }),
-        })
+        });
+      const result = await processor.process(
+        generateStep,
+        structured && { ...structured, canUseTool }
       );
+      if (result === 'retry-structured-with-tool') {
+        forceToolForUserID = lastUser.id;
+        finalizingUserID = lastUser.id;
+        continue;
+      }
       if (result === 'stop') break;
       if (result === 'compact') {
         // Overflowing again straight after a compaction means the summary

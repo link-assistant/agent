@@ -37,6 +37,45 @@ import type { SessionPrompt } from './prompt';
 type PromptInput = SessionPrompt.PromptInput;
 const log = Log.create({ service: 'session.prompt' });
 
+/**
+ * Cap maxOutputTokens so that estimated input + output never exceeds
+ * the model's context limit. This prevents "context length exceeded" errors
+ * when the conversation has grown close to the model's limit.
+ *
+ * Returns at least 1024 tokens to avoid degenerate cases.
+ * Returns baseMaxOutput unchanged if contextLimit is 0 (unknown).
+ * @see https://github.com/link-assistant/agent/issues/249
+ */
+export function capOutputTokensToContext(input: {
+  baseMaxOutput: number;
+  contextLimit: number;
+  estimatedInputTokens: number;
+}): number {
+  if (input.contextLimit <= 0) return input.baseMaxOutput;
+  const available = input.contextLimit - input.estimatedInputTokens;
+  if (available < 1024) {
+    log.warn(() => ({
+      message:
+        'estimated input tokens near or exceeding context limit — capping output to 1024',
+      contextLimit: input.contextLimit,
+      estimatedInputTokens: input.estimatedInputTokens,
+      available,
+    }));
+    return 1024;
+  }
+  const capped = Math.min(input.baseMaxOutput, available);
+  if (capped < input.baseMaxOutput) {
+    log.info(() => ({
+      message: 'capped maxOutputTokens to fit within context limit',
+      baseMaxOutput: input.baseMaxOutput,
+      cappedMaxOutput: capped,
+      contextLimit: input.contextLimit,
+      estimatedInputTokens: input.estimatedInputTokens,
+    }));
+  }
+  return capped;
+}
+
 export async function resolveModel(input: {
   model: PromptInput['model'];
   agent: Agent.Info;
@@ -255,6 +294,7 @@ export async function createUserMessage(input: PromptInput) {
     system: input.system,
     appendSystem: input.appendSystem,
     temperature: input.temperature,
+    structuredOutput: input.structuredOutput,
     agent: agent.name,
     model: await resolveModel({
       model: input.model,

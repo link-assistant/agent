@@ -1,0 +1,363 @@
+import { expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { decode, encode } from 'lino-objects-codec';
+import { readOutputSchema } from '../src/cli/output-schema';
+import { structuredOutputStep } from '../src/session/structured-output';
+
+const model = 'schema-test';
+const schema = {
+  type: 'object',
+  properties: { verdict: { type: 'string', enum: ['yes', 'no'] } },
+  required: ['verdict'],
+  additionalProperties: false,
+};
+const verdict = { verdict: 'yes' };
+
+function replyText(content: string, finish = 'stop') {
+  return streamReply({ content }, finish);
+}
+
+function replyTool(name: string, args: string) {
+  return streamReply(
+    {
+      tool_calls: [
+        {
+          index: 0,
+          id: `call_${name}`,
+          type: 'function',
+          function: { name, arguments: args },
+        },
+      ],
+    },
+    'tool_calls'
+  );
+}
+
+function streamReply(delta: Record<string, unknown>, finish: string) {
+  return new Response(
+    [
+      [{ role: 'assistant', ...delta }, null],
+      [{}, finish],
+    ]
+      .map(
+        ([delta, finish_reason]) =>
+          `data: ${JSON.stringify({
+            id: 'mock',
+            object: 'chat.completion.chunk',
+            created: 0,
+            model,
+            choices: [{ index: 0, delta, finish_reason }],
+            usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+          })}\n\n`
+      )
+      .join('') + 'data: [DONE]\n\n',
+    { headers: { 'content-type': 'text/event-stream' } }
+  );
+}
+
+async function runGateway({
+  args = ['--json-schema', JSON.stringify(schema)],
+  responses,
+  native = false,
+  tools = true,
+  continued = false,
+  serverMode = false,
+  schemaFile,
+}: {
+  args?: string[];
+  responses: Response[];
+  native?: boolean;
+  tools?: boolean;
+  continued?: boolean;
+  serverMode?: boolean;
+  schemaFile?: string;
+}) {
+  const directory = await mkdtemp(join(tmpdir(), 'agent-structured-output-'));
+  const requests: Record<string, any>[] = [];
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      if (!request.url.endsWith('/v1/chat/completions'))
+        return new Response(null, { status: 404 });
+      requests.push((await request.json()) as Record<string, any>);
+      return (
+        responses[requests.length - 1] ??
+        new Response('Unexpected request', { status: 400 })
+      );
+    },
+  });
+  try {
+    if (schemaFile)
+      await Bun.write(join(directory, 'verdict.schema'), schemaFile);
+    await Bun.write(join(directory, 'link-assistant-agent', 'version'), '9');
+    await Bun.write(
+      join(directory, 'link-assistant-agent', 'models.json'),
+      JSON.stringify({
+        opencode: { id: 'opencode', name: 'OpenCode', env: [], models: {} },
+      })
+    );
+    const proc = Bun.spawn({
+      cmd: [
+        process.execPath,
+        join(import.meta.dir, '../src/index.js'),
+        '--model',
+        `schema-gateway/${model}`,
+        '--compact-json',
+        '--no-summarize-session',
+        '--no-generate-title',
+        '--no-retry-on-rate-limits',
+        ...(serverMode ? [] : ['--no-server']),
+        ...(continued
+          ? ['--no-auto-merge-queued-messages']
+          : ['--prompt', 'Give a verdict']),
+        ...args,
+      ],
+      cwd: directory,
+      stdin: continued
+        ? new TextEncoder().encode('Give a verdict\nGive another verdict\n')
+        : 'ignore',
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: {
+        ...process.env,
+        XDG_CACHE_HOME: directory,
+        XDG_CONFIG_HOME: directory,
+        XDG_DATA_HOME: directory,
+        XDG_STATE_HOME: directory,
+        LINK_ASSISTANT_AGENT_CONFIG_CONTENT: JSON.stringify({
+          provider: {
+            'schema-gateway': {
+              npm: '@ai-sdk/openai-compatible',
+              options: {
+                baseURL: `http://127.0.0.1:${server.port}/v1`,
+                apiKey: 'mock-token',
+              },
+              models: {
+                [model]: {
+                  name: model,
+                  tool_call: tools,
+                  structured_output: native,
+                  limit: { context: 128000, output: 4096 },
+                },
+              },
+            },
+          },
+        }),
+      },
+      timeout: 15_000,
+      killSignal: 'SIGKILL',
+    });
+    const [stdout, stderr, status] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    const parse = (data: string) =>
+      data
+        .split('\n')
+        .filter((line) => line.startsWith('{'))
+        .map((line) => JSON.parse(line));
+    const events = parse(stdout);
+    return {
+      status,
+      events,
+      stderr,
+      context: `${stdout}\n${stderr}`,
+      results: events.filter((event) => event.type === 'structured_output'),
+      requests,
+    };
+  } finally {
+    await server.stop(true);
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+test('sends an inline schema as native response_format and emits one validated event before idle', async () => {
+  const run = await runGateway({
+    native: true,
+    tools: false,
+    responses: [replyText(JSON.stringify(verdict))],
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(run.requests).toHaveLength(1);
+  expect(run.requests[0].response_format).toMatchObject({
+    type: 'json_schema',
+    json_schema: { schema },
+  });
+  expect(run.results).toHaveLength(1);
+  expect(run.results[0].output).toEqual(verdict);
+  expect(run.events.indexOf(run.results[0])).toBeLessThan(
+    run.events.findIndex((event) => event.type === 'session_idle')
+  );
+});
+
+test('runs ordinary tools before forcing the output tool using a schema file over HTTP', async () => {
+  const run = await runGateway({
+    args: ['--json-schema', 'verdict.schema'],
+    schemaFile: JSON.stringify(schema),
+    serverMode: true,
+    responses: [
+      replyTool('todoread', '{}'),
+      replyText('Evidence reviewed'),
+      replyTool('structured_output', JSON.stringify(verdict)),
+    ],
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(run.requests).toHaveLength(3);
+  expect(
+    run.requests[0].tools.some((tool: any) => tool.function.name === 'todoread')
+  ).toBe(true);
+  expect(
+    run.requests[1].messages.some((message: any) => message.role === 'tool')
+  ).toBe(true);
+  expect(
+    run.requests[2].messages.some((message: any) => message.role === 'tool')
+  ).toBe(true);
+  expect(run.requests[2].response_format).toBeUndefined();
+  expect(run.requests[2].tools).toEqual([
+    expect.objectContaining({
+      type: 'function',
+      function: expect.objectContaining({
+        name: 'structured_output',
+        parameters: schema,
+      }),
+    }),
+  ]);
+  expect(run.requests[2].tool_choice).toEqual({
+    type: 'function',
+    function: { name: 'structured_output' },
+  });
+  expect(run.results.map((event) => event.output)).toEqual([verdict]);
+});
+
+test('falls back once when the gateway rejects native schema formatting', async () => {
+  const run = await runGateway({
+    native: true,
+    responses: [
+      replyText('Draft answer'),
+      Response.json(
+        { error: { message: 'response_format json_schema is not supported' } },
+        { status: 400 }
+      ),
+      replyTool('structured_output', JSON.stringify(verdict)),
+    ],
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(run.requests).toHaveLength(3);
+  expect(run.requests[1].response_format.type).toBe('json_schema');
+  expect(run.requests[2].tool_choice.function.name).toBe('structured_output');
+  expect(run.results.map((event) => event.output)).toEqual([verdict]);
+});
+
+test('rejects invalid native output and incomplete final responses', async () => {
+  for (const response of [
+    replyText('{"verdict":"maybe"}'),
+    replyText(JSON.stringify(verdict), 'length'),
+  ]) {
+    const run = await runGateway({
+      native: true,
+      tools: false,
+      responses: [response],
+    });
+    expect(run.status, run.context).toBe(1);
+    expect(run.stderr).toContain('StructuredOutputError');
+    expect(run.results).toBeEmpty();
+    expect(run.events.filter((event) => event.type === 'text')).toBeEmpty();
+  }
+});
+
+test('rejects missing and invalid forced output tool arguments', async () => {
+  for (const response of [
+    replyText(JSON.stringify(verdict)),
+    replyTool('structured_output', '{"verdict":"maybe"}'),
+  ]) {
+    const run = await runGateway({
+      responses: [replyText('Draft answer'), response],
+    });
+    expect(run.status, run.context).toBe(1);
+    expect(run.stderr).toContain('StructuredOutputError');
+    expect(run.results).toBeEmpty();
+  }
+});
+
+test('validates a Links Notation schema and emits equivalent LiNo for every continuous Claude turn', async () => {
+  const run = await runGateway({
+    args: ['--lino-schema', 'verdict.schema', '--json-standard', 'claude'],
+    schemaFile: encode({ obj: schema }),
+    native: true,
+    tools: false,
+    continued: true,
+    serverMode: true,
+    responses: [
+      replyText(JSON.stringify(verdict)),
+      replyText('{"verdict":"no"}'),
+    ],
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(run.results.map((event) => event.output)).toEqual([
+    verdict,
+    { verdict: 'no' },
+  ]);
+  expect(run.requests[1].messages).toContainEqual({
+    role: 'assistant',
+    content: '{"verdict":"yes"}',
+  });
+  for (const event of run.results) {
+    expect(event.session_id).toMatch(/^ses_/);
+    expect(decode({ notation: event.lino })).toEqual(event.output);
+  }
+});
+
+test('fails an invalid schema before contacting the provider', async () => {
+  const run = await runGateway({
+    args: ['--json-schema', '{"type":"imaginary"}'],
+    responses: [],
+  });
+  expect(run.status, run.context).toBe(1);
+  expect(run.stderr).toContain('Invalid --json-schema');
+  expect(run.requests).toHaveLength(0);
+  expect(run.results).toBeEmpty();
+  await expect(readOutputSchema('{}', '()')).rejects.toThrow('Use either');
+});
+
+test('reads inline Links Notation object and boolean schemas', async () => {
+  await expect(
+    readOutputSchema(undefined, encode({ obj: schema }))
+  ).resolves.toEqual({ format: 'lino', schema });
+  await expect(readOutputSchema(undefined, 'true')).resolves.toEqual({
+    format: 'lino',
+    schema: true,
+  });
+});
+
+test('wraps non-object results while still validating local references and formats', () => {
+  const step = structuredOutputStep(
+    {
+      format: 'json',
+      schema: {
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        type: 'array',
+        items: { $ref: '#/$defs/tag' },
+        $defs: { tag: { type: 'string', format: 'email' } },
+      },
+    },
+    'native'
+  );
+  expect(
+    step.read({
+      text: '{"value":["agent@example.com"]}',
+      finishReason: 'stop',
+      toolCalls: [],
+    }).output
+  ).toEqual(['agent@example.com']);
+  expect(() =>
+    step.read({
+      text: '{"value":["invalid"]}',
+      finishReason: 'stop',
+      toolCalls: [],
+    })
+  ).toThrow();
+});
