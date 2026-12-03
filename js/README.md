@@ -297,6 +297,8 @@ Options:
   --system-message-file          Full override of the system message from file
   --append-system-message        Append to the default system message
   --append-system-message-file   Append to the default system message from file
+  --reasoning-effort <level>     Set reasoning effort to low, medium, or high
+  --max-output-tokens <n>        Cap output tokens per model request
 
 Permission Options:
   --read-only                    Enforceable read-only / planning mode.
@@ -378,6 +380,18 @@ Commands:
 ```
 
 See [docs/stdin-mode.md](../docs/stdin-mode.md) for comprehensive stdin mode documentation.
+
+### Completion options
+
+```bash
+agent --reasoning-effort low --max-output-tokens 512 --prompt "Summarize this project"
+```
+
+`--reasoning-effort` selects `low`, `medium`, or `high` for the models used during the run. Agent translates the setting into the selected provider's reasoning controls. For custom provider models, set `reasoning: true` in the model configuration if the model supports reasoning.
+
+`--max-output-tokens` takes a positive integer. The limit applies to each model request, including requests after tool calls. The model's output limit and available context may reduce it further.
+
+The JSON stream emits a `warning` with `option`, `requested`, `providerID`, and `modelID` when Agent detects that a setting was ignored or the provider required an adjustment. The `code` is `completion_option_ignored` or `completion_option_adjusted`. These warnings allow the run to continue. Provider support and usage reporting determine which deviations Agent can detect.
 
 Hosts that embed the CLI supply configuration through `LINK_ASSISTANT_AGENT_CONFIG_DIR`, `LINK_ASSISTANT_AGENT_CONFIG` or `LINK_ASSISTANT_AGENT_CONFIG_CONTENT` — never by relocating `XDG_CONFIG_HOME`, which would also hide `gh`/`git` credentials from the agent's tool calls. See [docs/host-integration.md](../docs/host-integration.md).
 

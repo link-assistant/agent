@@ -41,6 +41,8 @@ import { TaskTool } from '../tool/task';
 import { SessionStatus } from './status';
 import { Tool } from '../tool/tool';
 import { processResult } from '../tool/process-result';
+import { CompletionOverrides } from './completion-overrides';
+import { completionSettings } from './completion';
 import {
   resolveModel,
   resolveSystemPrompt,
@@ -59,7 +61,7 @@ export namespace SessionPrompt {
    * the model's context limit. This prevents "context length exceeded" errors
    * when the conversation has grown close to the model's limit.
    *
-   * Returns at least 1024 tokens to avoid degenerate cases.
+   * Reserves up to 1024 tokens when the input estimate leaves little space.
    * Returns baseMaxOutput unchanged if contextLimit is 0 (unknown).
    * @see https://github.com/link-assistant/agent/issues/249
    */
@@ -78,7 +80,7 @@ export namespace SessionPrompt {
         estimatedInputTokens: input.estimatedInputTokens,
         available,
       }));
-      return 1024;
+      return Math.min(1024, input.baseMaxOutput);
     }
     const capped = Math.min(input.baseMaxOutput, available);
     if (capped < input.baseMaxOutput) {
@@ -150,6 +152,7 @@ export namespace SessionPrompt {
     system: z.string().optional(),
     appendSystem: z.string().optional(),
     temperature: z.number().optional(),
+    completion: CompletionOverrides.optional(),
     tools: z.record(z.string(), z.boolean()).optional(),
     parts: z.array(
       z.discriminatedUnion('type', [
@@ -429,14 +432,22 @@ export namespace SessionPrompt {
       }
 
       step++;
-      if (step === 1)
-        ensureTitle({
+      if (step === 1) {
+        void ensureTitle({
           session: await Session.get(sessionID),
           modelID: lastUser.model.modelID,
           providerID: lastUser.model.providerID,
           message: msgs.find((m) => m.info.role === 'user')!,
           history: msgs,
+          completion: lastUser.completion,
+        }).catch((error) => {
+          log.warn(() => ({
+            message: 'title generation failed',
+            sessionID,
+            error,
+          }));
         });
+      }
 
       let model;
       try {
@@ -571,6 +582,7 @@ export namespace SessionPrompt {
               messageID: assistantMessage.id,
               sessionID: sessionID,
               abort,
+              completion: lastUser.completion,
               async metadata(input) {
                 await Session.updatePart({
                   ...part,
@@ -693,6 +705,7 @@ export namespace SessionPrompt {
                   modelID: entryModelID,
                 },
                 sessionID,
+                completion: lastUser.completion,
               });
               // If compaction succeeded, break the cascade
               break;
@@ -722,6 +735,7 @@ export namespace SessionPrompt {
             messages: msgs,
             parentID: lastUser.id,
             abort,
+            completion: lastUser.completion,
             model: {
               providerID: compactionProviderID,
               modelID: compactionModelID,
@@ -823,6 +837,7 @@ export namespace SessionPrompt {
         model: lastUser.model,
         tools: lastUser.tools,
         processor,
+        completion: lastUser.completion,
       });
       const params = {
         temperature:
@@ -968,6 +983,29 @@ export namespace SessionPrompt {
       }
 
       const provider = await Provider.getProvider(model.providerID);
+      const completion = completionSettings({
+        model,
+        sessionID,
+        overrides: lastUser.completion,
+        options: params.options,
+        maxOutputTokens: capOutputTokensToContext({
+          // With a CLI limit, the Anthropic thinking budget is reserved from
+          // the final cap in completionSettings after context clamping.
+          baseMaxOutput: ProviderTransform.maxOutputTokens(
+            model.npm ?? '',
+            lastUser.completion?.maxOutputTokens === undefined
+              ? params.options
+              : {},
+            model.info?.limit?.output ?? 100000,
+            Math.min(
+              OUTPUT_TOKEN_MAX,
+              lastUser.completion?.maxOutputTokens ?? OUTPUT_TOKEN_MAX
+            )
+          ),
+          contextLimit: model.info?.limit?.context ?? 0,
+          estimatedInputTokens,
+        }),
+      });
       const result = await processor.process(() =>
         streamText({
           timeout: {
@@ -1014,24 +1052,8 @@ export namespace SessionPrompt {
           // set to 0, we handle loop
           maxRetries: 0,
           activeTools: Object.keys(tools).filter((x) => x !== 'invalid'),
-          maxOutputTokens: capOutputTokensToContext({
-            // The first argument is the npm package: passing the provider ID
-            // skipped the Anthropic thinking-budget adjustment (#335).
-            baseMaxOutput: ProviderTransform.maxOutputTokens(
-              model.npm ?? '',
-              params.options,
-              model.info?.limit?.output ?? 100000,
-              OUTPUT_TOKEN_MAX
-            ),
-            contextLimit: model.info?.limit?.context ?? 0,
-            estimatedInputTokens,
-          }),
+          ...completion,
           abortSignal: abort,
-          providerOptions: ProviderTransform.providerOptions(
-            model.npm,
-            model.providerID,
-            params.options
-          ),
           stopWhen: isStepCount(1),
           temperature: params.temperature,
           topP: params.topP,
