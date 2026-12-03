@@ -276,6 +276,8 @@ export namespace Provider {
           reasoning: model.reasoning ?? existing?.reasoning ?? false,
           temperature: model.temperature ?? existing?.temperature ?? false,
           tool_call: model.tool_call ?? existing?.tool_call ?? true,
+          structured_output:
+            model.structured_output ?? existing?.structured_output,
           cost:
             !model.cost && !existing?.cost
               ? {
