@@ -4,10 +4,12 @@ import z from 'zod';
 import { Bus } from '../bus';
 import type { Provider } from '../provider/provider';
 import { ProviderTransform } from '../provider/transform';
+import { Log } from '../util/log';
 import type { CompletionOverrides } from './completion-overrides';
 
 type Model = Awaited<ReturnType<typeof Provider.getModel>>;
 type Option = 'reasoning-effort' | 'max-output-tokens';
+const log = Log.create({ service: 'session.prompt' });
 
 export const CompletionWarning = Bus.event(
   'session.completion-warning',
@@ -43,6 +45,45 @@ const sdkReasoning = new Set([
   '@ai-sdk/togetherai',
   '@ai-sdk/xai',
 ]);
+
+/**
+ * Cap maxOutputTokens so that estimated input + output never exceeds
+ * the model's context limit. This prevents "context length exceeded" errors
+ * when the conversation has grown close to the model's limit.
+ *
+ * Reserves up to 1024 tokens when the input estimate leaves little space.
+ * Returns baseMaxOutput unchanged if contextLimit is 0 (unknown).
+ * @see https://github.com/link-assistant/agent/issues/249
+ */
+export function capOutputTokensToContext(input: {
+  baseMaxOutput: number;
+  contextLimit: number;
+  estimatedInputTokens: number;
+}): number {
+  if (input.contextLimit <= 0) return input.baseMaxOutput;
+  const available = input.contextLimit - input.estimatedInputTokens;
+  if (available < 1024) {
+    log.warn(() => ({
+      message:
+        'estimated input tokens near or exceeding context limit — capping output to 1024',
+      contextLimit: input.contextLimit,
+      estimatedInputTokens: input.estimatedInputTokens,
+      available,
+    }));
+    return Math.min(1024, input.baseMaxOutput);
+  }
+  const capped = Math.min(input.baseMaxOutput, available);
+  if (capped < input.baseMaxOutput) {
+    log.info(() => ({
+      message: 'capped maxOutputTokens to fit within context limit',
+      baseMaxOutput: input.baseMaxOutput,
+      cappedMaxOutput: capped,
+      contextLimit: input.contextLimit,
+      estimatedInputTokens: input.estimatedInputTokens,
+    }));
+  }
+  return capped;
+}
 
 export function completionSettings(input: {
   model: Model;

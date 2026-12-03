@@ -252,6 +252,7 @@ export async function createUserMessage(input: PromptInput) {
     appendSystem: input.appendSystem,
     temperature: input.temperature,
     completion: input.completion,
+    structuredOutput: input.structuredOutput,
     agent: agent.name,
     model: await resolveModel({
       model: input.model,

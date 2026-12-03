@@ -14,6 +14,7 @@ import { Instance } from './project/instance.ts';
 import { Log } from './util/log.ts';
 import { parseModelConfig } from './cli/model-config.js';
 import { buildRunOptions } from './cli/run-options.js';
+import { readOutputSchema } from './cli/output-schema.ts';
 // Bus is used via createBusEventSubscription in event-handler.js
 import { Session } from './session/index.ts';
 import { SessionPrompt } from './session/prompt.ts';
@@ -444,9 +445,11 @@ async function runContinuousAgentMode(argv) {
 }
 
 function generationOptions(argv) {
-  const { temperature, reasoningEffort, maxOutputTokens } = argv;
+  const { temperature, reasoningEffort, maxOutputTokens, structuredOutput } =
+    argv;
   return {
     temperature,
+    structuredOutput,
     ...(reasoningEffort !== undefined || maxOutputTokens !== undefined
       ? { completion: { reasoningEffort, maxOutputTokens } }
       : {}),
@@ -679,6 +682,15 @@ async function main() {
         describe: 'Run agent in interactive or stdin mode (default)',
         builder: buildRunOptions,
         handler: async (argv) => {
+          argv.structuredOutput = await readOutputSchema(
+            argv['json-schema'],
+            argv['lino-schema']
+          );
+          if (argv.structuredOutput && config.dryRun) {
+            throw new Error(
+              'Structured output requires a model and cannot be used with --dry-run.'
+            );
+          }
           // Check both CLI flag and environment variable for compact JSON mode
           const compactJson =
             argv['compact-json'] === true || config.compactJson;

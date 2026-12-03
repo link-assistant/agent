@@ -27,12 +27,15 @@ export type OpenCodeEvent =
         | 'step_finish'
         | 'text'
         | 'tool_use'
+        | 'structured_output'
         | 'error'
         | 'session_idle';
       timestamp: number;
       sessionID: string;
       part?: Record<string, unknown>;
       message?: string;
+      output?: unknown;
+      lino?: string;
       error?: string | Record<string, unknown>;
     }
   | ({
@@ -44,7 +47,14 @@ export type OpenCodeEvent =
  * Claude JSON event types (stream-json format)
  */
 export interface ClaudeEvent {
-  type: 'init' | 'message' | 'tool_use' | 'tool_result' | 'result' | 'idle';
+  type:
+    | 'init'
+    | 'message'
+    | 'tool_use'
+    | 'tool_result'
+    | 'result'
+    | 'idle'
+    | 'structured_output';
   timestamp?: string;
   session_id?: string;
   role?: 'assistant' | 'user';
@@ -54,7 +64,8 @@ export interface ClaudeEvent {
     name?: string;
     input?: unknown;
   }>;
-  output?: string;
+  output?: unknown;
+  lino?: string;
   name?: string;
   input?: unknown;
   tool_use_id?: string;
@@ -195,6 +206,15 @@ export function convertOpenCodeToClaude(
         session_id,
         status: 'success',
         duration_ms: event.timestamp - startTime,
+      };
+
+    case 'structured_output':
+      return {
+        type: 'structured_output',
+        timestamp,
+        session_id,
+        output: event.output,
+        lino: event.lino,
       };
 
     case 'session_idle':

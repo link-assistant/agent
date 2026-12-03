@@ -287,6 +287,8 @@ Options:
                                  Default: kilo/nemotron-3-ultra-free
   --json-standard                JSON output format standard
                                  Choices: "opencode" (default), "claude" (experimental)
+  --json-schema                  Require a final answer matching a JSON Schema file or inline JSON
+  --lino-schema                  Require a final answer matching a Links Notation schema file or inline value
   --output-format                Alias for JSON output format
                                  Choices: "json" (OpenCode), "stream-json" (Claude NDJSON)
   --input-format                 Input format
@@ -451,6 +453,53 @@ Switch on `type` rather than matching the human-readable
 `using explicit provider/model` log message — the log message is prose and may be
 reworded, the event type is a contract. See
 [docs/model-resolved-event.md](../docs/model-resolved-event.md).
+
+### Structured Final Output
+
+In the JavaScript CLI, pass `--json-schema <file|json>` to require a
+schema-valid answer for each turn.
+
+```bash
+agent --compact-json --prompt 'Return a positive verdict.' \
+  --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["yes","no"]}},"required":["verdict"],"additionalProperties":false}'
+```
+
+Agent completes any ordinary tool work, then requests the final answer in the
+provider's native schema response format or through a required
+`structured_output` tool call. For a known compatible gateway, set
+`provider.<id>.models.<model>.structured_output` to `true` to enable native
+schemas or `false` to select the output tool. For models with no tool calling,
+Agent can request the native format immediately.
+
+On success, the JSON stream emits one `structured_output` event per turn before
+the idle event. Its `output` field holds the validated JSON value. The event
+uses `sessionID` in OpenCode format and `session_id` in Claude format. If the
+provider fails to return a complete valid result, Agent emits an error and
+returns a nonzero exit status.
+
+Use `--lino-schema <file|lino>` to pass the same schema in the
+[`lino-objects-codec` object format](https://github.com/link-foundation/lino-objects-codec).
+For example, the following schema requires a boolean `approved` field.
+
+```bash
+agent --compact-json --prompt 'Approve the request.' \
+  --lino-schema '(
+  type "object"
+  properties (
+    approved (
+      type "boolean"
+    )
+  )
+  required (
+    "approved"
+  )
+  additionalProperties false
+)'
+```
+
+With this option the event also includes a `lino` string containing the result
+in Links Notation. This uses the object codec while the
+[`lino-schema` API](https://github.com/link-foundation/lino-schema/issues/1) is being developed.
 
 ### Input Formats
 
