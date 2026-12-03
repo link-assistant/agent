@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Global } from '../../js/src/global';
 import { Identifier } from '../../js/src/id/id';
 import { parseDuplets } from '../../js/src/lino/duplets';
 import { Instance } from '../../js/src/project/instance';
+import { createCacheModel } from '../../js/src/provider/cache';
 import { Session } from '../../js/src/session';
 import { MessageV2 } from '../../js/src/session/message-v2';
 import { SessionRevert } from '../../js/src/session/revert';
@@ -49,6 +50,18 @@ await legacyFile(['part', oldMessageID, oldPartID], {
   text: 'Old text',
 });
 await writeFile(join(legacyRoot, 'migration'), '2');
+
+const cacheModel = createCacheModel('fixture', 'graphs');
+await cacheModel.doGenerate({
+  prompt: [
+    { role: 'user', content: [{ type: 'text', text: 'Cache fixture' }] },
+  ],
+});
+const responses = await readdir(
+  join(Global.Path.data, 'api-cache', 'fixture', 'graphs')
+);
+assert.equal(responses.length, 1);
+assert.match(responses[0], /\.lino$/);
 
 await Instance.provide({
   directory: process.cwd(),
