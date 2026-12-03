@@ -41,6 +41,8 @@ import { TaskTool } from '../tool/task';
 import { SessionStatus } from './status';
 import { Tool } from '../tool/tool';
 import { processResult } from '../tool/process-result';
+import { CompletionOverrides } from './completion-overrides';
+import { capOutputTokensToContext, completionSettings } from './completion';
 import {
   compileOutputSchema,
   nativeOutputRejected,
@@ -50,7 +52,6 @@ import {
   supportsNativeOutput,
 } from './structured-output';
 import {
-  capOutputTokensToContext,
   resolveModel,
   resolveSystemPrompt,
   resolveTools,
@@ -120,6 +121,7 @@ export namespace SessionPrompt {
     system: z.string().optional(),
     appendSystem: z.string().optional(),
     temperature: z.number().optional(),
+    completion: CompletionOverrides.optional(),
     structuredOutput: StructuredOutputSpec.superRefine((spec, ctx) => {
       try {
         compileOutputSchema(spec.schema);
@@ -420,14 +422,22 @@ export namespace SessionPrompt {
       }
 
       step++;
-      if (step === 1)
-        ensureTitle({
+      if (step === 1) {
+        void ensureTitle({
           session: await Session.get(sessionID),
           modelID: lastUser.model.modelID,
           providerID: lastUser.model.providerID,
           message: msgs.find((m) => m.info.role === 'user')!,
           history: msgs,
+          completion: lastUser.completion,
+        }).catch((error) => {
+          log.warn(() => ({
+            message: 'title generation failed',
+            sessionID,
+            error,
+          }));
         });
+      }
 
       let model;
       try {
@@ -573,6 +583,7 @@ export namespace SessionPrompt {
               messageID: assistantMessage.id,
               sessionID: sessionID,
               abort,
+              completion: lastUser.completion,
               async metadata(input) {
                 await Session.updatePart({
                   ...part,
@@ -695,6 +706,7 @@ export namespace SessionPrompt {
                   modelID: entryModelID,
                 },
                 sessionID,
+                completion: lastUser.completion,
               });
               // If compaction succeeded, break the cascade
               break;
@@ -724,6 +736,7 @@ export namespace SessionPrompt {
             messages: msgs,
             parentID: lastUser.id,
             abort,
+            completion: lastUser.completion,
             model: {
               providerID: compactionProviderID,
               modelID: compactionModelID,
@@ -862,6 +875,7 @@ export namespace SessionPrompt {
             model: lastUser.model,
             tools: lastUser.tools,
             processor,
+            completion: lastUser.completion,
           });
       const params = {
         temperature:
@@ -1007,6 +1021,29 @@ export namespace SessionPrompt {
       }
 
       const provider = await Provider.getProvider(model.providerID);
+      const completion = completionSettings({
+        model,
+        sessionID,
+        overrides: lastUser.completion,
+        options: params.options,
+        maxOutputTokens: capOutputTokensToContext({
+          // With a CLI limit, the Anthropic thinking budget is reserved from
+          // the final cap in completionSettings after context clamping.
+          baseMaxOutput: ProviderTransform.maxOutputTokens(
+            model.npm ?? '',
+            lastUser.completion?.maxOutputTokens === undefined
+              ? params.options
+              : {},
+            model.info?.limit?.output ?? 100000,
+            Math.min(
+              OUTPUT_TOKEN_MAX,
+              lastUser.completion?.maxOutputTokens ?? OUTPUT_TOKEN_MAX
+            )
+          ),
+          contextLimit: model.info?.limit?.context ?? 0,
+          estimatedInputTokens,
+        }),
+      });
       const generateStep = () =>
         streamText({
           timeout: {
@@ -1059,24 +1096,8 @@ export namespace SessionPrompt {
           // set to 0, we handle loop
           maxRetries: 0,
           activeTools: Object.keys(tools).filter((x) => x !== 'invalid'),
-          maxOutputTokens: capOutputTokensToContext({
-            // The first argument is the npm package: passing the provider ID
-            // skipped the Anthropic thinking-budget adjustment (#335).
-            baseMaxOutput: ProviderTransform.maxOutputTokens(
-              model.npm ?? '',
-              params.options,
-              model.info?.limit?.output ?? 100000,
-              OUTPUT_TOKEN_MAX
-            ),
-            contextLimit: model.info?.limit?.context ?? 0,
-            estimatedInputTokens,
-          }),
+          ...completion,
           abortSignal: abort,
-          providerOptions: ProviderTransform.providerOptions(
-            model.npm,
-            model.providerID,
-            params.options
-          ),
           stopWhen: isStepCount(1),
           temperature: params.temperature,
           topP: params.topP,

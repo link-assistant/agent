@@ -5,6 +5,7 @@ import {
   getDefaultCompactionModels,
   getDefaultCompactionSafetyMarginPercent,
 } from './defaults.ts';
+import { reasoningEfforts } from '../session/completion-overrides.ts';
 
 /**
  * Yargs builder for the default `run` command options.
@@ -223,6 +224,22 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
         type: 'number',
         description:
           'Override the temperature for model completions. When not set, the default per-model temperature is used.',
+      })
+      .option('reasoning-effort', {
+        choices: reasoningEfforts,
+        requiresArg: true,
+        description: 'Set reasoning effort for models that support it.',
+      })
+      .option('max-output-tokens', {
+        type: 'number',
+        requiresArg: true,
+        coerce(value) {
+          if (!Number.isSafeInteger(value) || value <= 0) {
+            throw new Error('--max-output-tokens must be a positive integer');
+          }
+          return value;
+        },
+        description: 'Cap output tokens per model request.',
       })
       .option('read-only', {
         type: 'boolean',

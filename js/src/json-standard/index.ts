@@ -12,29 +12,36 @@
 import { EOL } from 'os';
 import { config } from '../config/config';
 import { errorText } from '../util/error-text';
+import type { CompletionWarning } from '../session/completion';
+import type { output } from 'zod';
 
 export type JsonStandard = 'opencode' | 'claude';
 
 /**
  * OpenCode JSON event types
  */
-export interface OpenCodeEvent {
-  type:
-    | 'step_start'
-    | 'step_finish'
-    | 'text'
-    | 'tool_use'
-    | 'structured_output'
-    | 'error'
-    | 'session_idle';
-  timestamp: number;
-  sessionID: string;
-  part?: Record<string, unknown>;
-  message?: string;
-  error?: string | Record<string, unknown>;
-  output?: unknown;
-  lino?: string;
-}
+export type OpenCodeEvent =
+  | {
+      type:
+        | 'step_start'
+        | 'step_finish'
+        | 'text'
+        | 'tool_use'
+        | 'structured_output'
+        | 'error'
+        | 'session_idle';
+      timestamp: number;
+      sessionID: string;
+      part?: Record<string, unknown>;
+      message?: string;
+      output?: unknown;
+      lino?: string;
+      error?: string | Record<string, unknown>;
+    }
+  | ({
+      type: 'warning';
+      timestamp: number;
+    } & output<typeof CompletionWarning.properties>);
 
 /**
  * Claude JSON event types (stream-json format)
@@ -67,12 +74,20 @@ export interface ClaudeEvent {
   model?: string;
 }
 
+type ClaudeWarningEvent = Omit<
+  Extract<OpenCodeEvent, { type: 'warning' }>,
+  'timestamp' | 'sessionID'
+> & {
+  timestamp: string;
+  session_id: string;
+};
+
 /**
  * Serialize JSON output based on the selected standard
  * Respects LINK_ASSISTANT_AGENT_COMPACT_JSON env var for OpenCode format
  */
 export function serializeOutput(
-  event: OpenCodeEvent | ClaudeEvent,
+  event: OpenCodeEvent | ClaudeEvent | ClaudeWarningEvent,
   standard: JsonStandard
 ): string {
   if (standard === 'claude') {
@@ -96,11 +111,16 @@ export function convertOpenCodeToClaude(
   event: OpenCodeEvent,
   startTime: number,
   model?: string
-): ClaudeEvent | null {
+): ClaudeEvent | ClaudeWarningEvent | null {
   const timestamp = new Date(event.timestamp).toISOString();
   const session_id = event.sessionID;
 
   switch (event.type) {
+    case 'warning': {
+      const { sessionID: _sessionID, ...warning } = event;
+      return { ...warning, timestamp, session_id };
+    }
+
     case 'step_start':
       return {
         type: 'init',

@@ -6,7 +6,7 @@ import { generateText } from 'ai';
 import { MessageV2 } from './message-v2';
 import { Identifier } from '../id/id';
 import { Snapshot } from '../snapshot';
-import { ProviderTransform } from '../provider/transform';
+import { completionSettings } from './completion';
 import { SystemPrompt } from './system';
 import { Log } from '../util/log';
 import path from 'path';
@@ -216,12 +216,12 @@ export namespace SessionSummary {
       }
 
       const result = await generateText({
-        maxOutputTokens: titleMaxTokens,
-        providerOptions: ProviderTransform.providerOptions(
-          model.npm,
-          model.providerID,
-          {}
-        ),
+        ...completionSettings({
+          model,
+          sessionID: userMsg.sessionID,
+          overrides: userMsg.completion,
+          maxOutputTokens: titleMaxTokens,
+        }),
         // The system prompt belongs in `instructions`, not in `messages`: the AI SDK
         // warns that a system message inside `messages` enables prompt
         // injection, and providers are free to treat it as ordinary content.
@@ -304,6 +304,13 @@ export namespace SessionSummary {
         const result = await generateText({
           model: model.language,
           maxOutputTokens: 100,
+          ...(userMsg.completion &&
+            completionSettings({
+              model,
+              sessionID: userMsg.sessionID,
+              overrides: userMsg.completion,
+              maxOutputTokens: 100,
+            })),
           messages: [
             {
               role: 'user',

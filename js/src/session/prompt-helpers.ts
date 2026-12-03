@@ -34,47 +34,10 @@ import { NamedError } from '../util/error';
 import { SessionProcessor } from './processor';
 import { Tool } from '../tool/tool';
 import type { SessionPrompt } from './prompt';
+import type { CompletionOverrides } from './completion-overrides';
+import { completionSettings } from './completion';
 type PromptInput = SessionPrompt.PromptInput;
 const log = Log.create({ service: 'session.prompt' });
-
-/**
- * Cap maxOutputTokens so that estimated input + output never exceeds
- * the model's context limit. This prevents "context length exceeded" errors
- * when the conversation has grown close to the model's limit.
- *
- * Returns at least 1024 tokens to avoid degenerate cases.
- * Returns baseMaxOutput unchanged if contextLimit is 0 (unknown).
- * @see https://github.com/link-assistant/agent/issues/249
- */
-export function capOutputTokensToContext(input: {
-  baseMaxOutput: number;
-  contextLimit: number;
-  estimatedInputTokens: number;
-}): number {
-  if (input.contextLimit <= 0) return input.baseMaxOutput;
-  const available = input.contextLimit - input.estimatedInputTokens;
-  if (available < 1024) {
-    log.warn(() => ({
-      message:
-        'estimated input tokens near or exceeding context limit — capping output to 1024',
-      contextLimit: input.contextLimit,
-      estimatedInputTokens: input.estimatedInputTokens,
-      available,
-    }));
-    return 1024;
-  }
-  const capped = Math.min(input.baseMaxOutput, available);
-  if (capped < input.baseMaxOutput) {
-    log.info(() => ({
-      message: 'capped maxOutputTokens to fit within context limit',
-      baseMaxOutput: input.baseMaxOutput,
-      cappedMaxOutput: capped,
-      contextLimit: input.contextLimit,
-      estimatedInputTokens: input.estimatedInputTokens,
-    }));
-  }
-  return capped;
-}
 
 export async function resolveModel(input: {
   model: PromptInput['model'];
@@ -159,6 +122,7 @@ export async function resolveTools(input: {
   sessionID: string;
   tools?: Record<string, boolean>;
   processor: SessionProcessor.Info;
+  completion?: CompletionOverrides;
 }) {
   const tools: Record<string, AITool> = {};
   const enabledTools = pipe(
@@ -199,6 +163,7 @@ export async function resolveTools(input: {
           messageID: input.processor.message.id,
           callID: options.toolCallId,
           extra: input.model,
+          completion: input.completion,
           agent: input.agent.name,
           metadata: async (val) => {
             const match = input.processor.partFromToolCall(options.toolCallId);
@@ -294,6 +259,7 @@ export async function createUserMessage(input: PromptInput) {
     system: input.system,
     appendSystem: input.appendSystem,
     temperature: input.temperature,
+    completion: input.completion,
     structuredOutput: input.structuredOutput,
     agent: agent.name,
     model: await resolveModel({
@@ -590,6 +556,7 @@ export async function ensureTitle(input: {
   history: MessageV2.WithParts[];
   providerID: string;
   modelID: string;
+  completion?: CompletionOverrides;
 }) {
   // Skip title generation if disabled (default)
   if (!config.generateTitle) {
@@ -669,12 +636,13 @@ export async function ensureTitle(input: {
     ? titleSystemMessages
     : [];
   await generateText({
-    maxOutputTokens: small.info?.reasoning ? 1500 : 20,
-    providerOptions: ProviderTransform.providerOptions(
-      small.npm,
-      small.providerID,
-      options
-    ),
+    ...completionSettings({
+      model: small,
+      sessionID: input.session.id,
+      options,
+      overrides: input.completion,
+      maxOutputTokens: small.info?.reasoning ? 1500 : 20,
+    }),
     instructions: safeTitleSystemMessages.map((content) => ({
       role: 'system',
       content,

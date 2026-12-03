@@ -142,6 +142,17 @@ export function outputBusEvent({
     onIdle?.();
   }
 
+  if (
+    event.type === 'session.completion-warning' &&
+    event.properties.sessionID === sessionID
+  ) {
+    eventHandler.output({
+      type: 'warning',
+      timestamp: Date.now(),
+      ...event.properties,
+    });
+  }
+
   // Handle errors
   if (event.type === 'session.error') {
     const props = event.properties;
