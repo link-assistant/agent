@@ -69,29 +69,32 @@ export namespace ToolRegistry {
     custom.push(tool);
   }
 
-  export const builtins = [
-    InvalidTool,
-    BashTool,
-    ReadTool,
-    GlobTool,
-    GrepTool,
-    ListTool,
-    EditTool,
-    WriteTool,
-    TaskTool,
-    WebFetchTool,
-    WebSearchTool,
-    CodeSearchTool,
-    BatchTool,
-    TodoWriteTool,
-    TodoReadTool,
-  ] as const;
+  export function builtins(): Tool.Info[] {
+    // Task and batch import session code that also uses this registry.
+    return [
+      InvalidTool,
+      BashTool,
+      ReadTool,
+      GlobTool,
+      GrepTool,
+      ListTool,
+      EditTool,
+      WriteTool,
+      TaskTool,
+      WebFetchTool,
+      WebSearchTool,
+      CodeSearchTool,
+      BatchTool,
+      TodoWriteTool,
+      TodoReadTool,
+    ];
+  }
 
   async function all(): Promise<Tool.Info[]> {
     const { custom } = await state();
     // Load configured project state before registering runtime tools.
     await Config.get();
-    return [...builtins, ...custom];
+    return [...builtins(), ...custom];
   }
 
   export async function ids() {

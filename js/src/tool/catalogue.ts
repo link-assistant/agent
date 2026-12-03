@@ -27,7 +27,7 @@ export async function buildToolCatalogue() {
   const links: Duplets = new Map([
     ['agent.tools', ['agent.tool-catalogue', 'agent.tool-catalogue.v1']],
   ]);
-  const tools = [...ToolRegistry.builtins, MultiEditTool, PatchTool];
+  const tools = [...ToolRegistry.builtins(), MultiEditTool, PatchTool];
 
   for (const tool of tools) {
     // The task schema is static. Its live description expands a project-local
