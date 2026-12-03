@@ -1,5 +1,11 @@
 # @link-assistant/agent
 
+## 0.29.0
+
+### Minor Changes
+
+- 8cc155b: Add per-run `--reasoning-effort` and `--max-output-tokens` flags for model requests. Report ignored or adjusted settings as non-fatal JSON warnings.
+
 ## 0.28.0
 
 ### Minor Changes
