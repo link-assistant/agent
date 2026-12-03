@@ -323,8 +323,7 @@ async function runAgentMode(argv, request) {
           appendSystemMessage,
           jsonStandard,
           compactionModel,
-          argv.temperature,
-          argv.structuredOutput
+          generationOptions(argv)
         );
       } else {
         // DIRECT MODE: Run everything in single process
@@ -337,8 +336,7 @@ async function runAgentMode(argv, request) {
           appendSystemMessage,
           jsonStandard,
           compactionModel,
-          argv.temperature,
-          argv.structuredOutput
+          generationOptions(argv)
         );
       }
     },
@@ -413,8 +411,7 @@ async function runContinuousAgentMode(argv) {
           appendSystemMessage,
           jsonStandard,
           compactionModel,
-          argv.temperature,
-          argv.structuredOutput
+          generationOptions(argv)
         );
       } else {
         // DIRECT MODE: Run everything in single process
@@ -426,8 +423,7 @@ async function runContinuousAgentMode(argv) {
           appendSystemMessage,
           jsonStandard,
           compactionModel,
-          argv.temperature,
-          argv.structuredOutput
+          generationOptions(argv)
         );
       }
     },
@@ -448,6 +444,18 @@ async function runContinuousAgentMode(argv) {
   process.exit(hasError ? 1 : 0);
 }
 
+function generationOptions(argv) {
+  const { temperature, reasoningEffort, maxOutputTokens, structuredOutput } =
+    argv;
+  return {
+    temperature,
+    structuredOutput,
+    ...(reasoningEffort !== undefined || maxOutputTokens !== undefined
+      ? { completion: { reasoningEffort, maxOutputTokens } }
+      : {}),
+  };
+}
+
 async function runServerMode(
   argv,
   request,
@@ -457,8 +465,7 @@ async function runServerMode(
   appendSystemMessage,
   jsonStandard,
   compactionModel,
-  temperature,
-  structuredOutput
+  generation
 ) {
   const compactJson = argv['compact-json'] === true;
 
@@ -529,8 +536,7 @@ async function runServerMode(
           compactionModel,
           system: systemMessage,
           appendSystem: appendSystemMessage,
-          temperature,
-          structuredOutput,
+          ...generation,
         }),
       }
     )
@@ -573,8 +579,7 @@ async function runDirectMode(
   appendSystemMessage,
   jsonStandard,
   compactionModel,
-  temperature,
-  structuredOutput
+  generation
 ) {
   const compactJson = argv['compact-json'] === true;
 
@@ -629,8 +634,7 @@ async function runDirectMode(
       compactionModel,
       system: systemMessage,
       appendSystem: appendSystemMessage,
-      temperature,
-      structuredOutput,
+      ...generation,
     }).catch((error) => {
       hasError = true;
       eventHandler.output({

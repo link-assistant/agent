@@ -34,6 +34,8 @@ import { NamedError } from '../util/error';
 import { SessionProcessor } from './processor';
 import { Tool } from '../tool/tool';
 import type { SessionPrompt } from './prompt';
+import type { CompletionOverrides } from './completion-overrides';
+import { completionSettings } from './completion';
 type PromptInput = SessionPrompt.PromptInput;
 const log = Log.create({ service: 'session.prompt' });
 
@@ -120,6 +122,7 @@ export async function resolveTools(input: {
   sessionID: string;
   tools?: Record<string, boolean>;
   processor: SessionProcessor.Info;
+  completion?: CompletionOverrides;
 }) {
   const tools: Record<string, AITool> = {};
   const enabledTools = pipe(
@@ -160,6 +163,7 @@ export async function resolveTools(input: {
           messageID: input.processor.message.id,
           callID: options.toolCallId,
           extra: input.model,
+          completion: input.completion,
           agent: input.agent.name,
           metadata: async (val) => {
             const match = input.processor.partFromToolCall(options.toolCallId);
@@ -247,6 +251,7 @@ export async function createUserMessage(input: PromptInput) {
     system: input.system,
     appendSystem: input.appendSystem,
     temperature: input.temperature,
+    completion: input.completion,
     structuredOutput: input.structuredOutput,
     agent: agent.name,
     model: await resolveModel({
@@ -533,6 +538,7 @@ export async function ensureTitle(input: {
   history: MessageV2.WithParts[];
   providerID: string;
   modelID: string;
+  completion?: CompletionOverrides;
 }) {
   // Skip title generation if disabled (default)
   if (!config.generateTitle) {
@@ -607,12 +613,13 @@ export async function ensureTitle(input: {
     ? titleSystemMessages
     : [];
   await generateText({
-    maxOutputTokens: small.info?.reasoning ? 1500 : 20,
-    providerOptions: ProviderTransform.providerOptions(
-      small.npm,
-      small.providerID,
-      options
-    ),
+    ...completionSettings({
+      model: small,
+      sessionID: input.session.id,
+      options,
+      overrides: input.completion,
+      maxOutputTokens: small.info?.reasoning ? 1500 : 20,
+    }),
     instructions: safeTitleSystemMessages.map((content) => ({
       role: 'system',
       content,

@@ -19,6 +19,7 @@ import { fn } from '../util/fn';
 import { Storage } from '../storage/storage';
 import { isUnreachableNetworkError } from '../util/network-error';
 import { STATUS_CODES } from 'node:http';
+import { CompletionOverrides } from './completion-overrides';
 import {
   StructuredOutputError,
   StructuredOutputSpec,
@@ -514,6 +515,7 @@ export namespace MessageV2 {
     system: z.string().optional(),
     appendSystem: z.string().optional(),
     temperature: z.number().optional(),
+    completion: CompletionOverrides.optional(),
     structuredOutput: StructuredOutputSpec.optional(),
     tools: z.record(z.string(), z.boolean()).optional(),
   }).meta({

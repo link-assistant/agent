@@ -9,6 +9,8 @@ import { Bus } from '../bus';
 import z from 'zod';
 import { ModelsDev } from '../provider/models';
 import { SessionPrompt } from './prompt';
+import type { CompletionOverrides } from './completion-overrides';
+import { completionSettings } from './completion';
 import { config, isVerbose } from '../config/config';
 import { Token } from '../util/token';
 import { Log } from '../util/log';
@@ -277,6 +279,7 @@ export namespace SessionCompaction {
       modelID: string;
     };
     abort: AbortSignal;
+    completion?: CompletionOverrides;
   }) {
     log.info(() => ({
       message: 'compaction process starting',
@@ -372,10 +375,11 @@ export namespace SessionCompaction {
         },
         // set to 0, we handle loop
         maxRetries: 0,
-        providerOptions: ProviderTransform.providerOptions(
-          model.npm,
-          model.providerID,
-          {
+        ...completionSettings({
+          model,
+          sessionID: input.sessionID,
+          overrides: input.completion,
+          options: {
             ...ProviderTransform.options(
               model.providerID,
               model.modelID,
@@ -383,8 +387,8 @@ export namespace SessionCompaction {
               input.sessionID
             ),
             ...model.info.options,
-          }
-        ),
+          },
+        }),
         headers: model.info.headers,
         abortSignal: input.abort,
         tools: model.info.tool_call ? {} : undefined,

@@ -7,6 +7,7 @@ import { MessageV2 } from '../session/message-v2';
 import { Identifier } from '../id/id';
 import { Agent } from '../agent/agent';
 import { SessionPrompt } from '../session/prompt';
+import { CompletionWarning } from '../session/completion';
 import { iife } from '../util/iife';
 import { defer } from '../util/defer';
 import { getDefaultModelParts } from '../cli/defaults';
@@ -97,6 +98,24 @@ export const TaskTool = Tool.define('task', async () => {
           },
         });
       });
+      let forwardingWarning = false;
+      const unsubscribeWarnings =
+        ctx.completion && session.id !== ctx.sessionID
+          ? Bus.subscribe(CompletionWarning, ({ properties }) => {
+              if (properties.sessionID !== session.id || forwardingWarning)
+                return;
+              // A resumed task can reference an existing session.
+              forwardingWarning = true;
+              try {
+                void Bus.publish(CompletionWarning, {
+                  ...properties,
+                  sessionID: ctx.sessionID,
+                });
+              } finally {
+                forwardingWarning = false;
+              }
+            })
+          : undefined;
 
       const defaultModel = getDefaultModelParts();
       const model = agent.model ??
@@ -125,6 +144,7 @@ export const TaskTool = Tool.define('task', async () => {
             providerID: model.providerID,
           },
           agent: agent.name,
+          completion: ctx.completion,
           tools: {
             todowrite: false,
             todoread: false,
@@ -135,6 +155,7 @@ export const TaskTool = Tool.define('task', async () => {
         });
       } finally {
         unsub();
+        unsubscribeWarnings?.();
       }
       let all;
       all = await Session.messages({ sessionID: session.id });

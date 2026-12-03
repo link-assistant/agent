@@ -1,6 +1,7 @@
 import z from 'zod';
 import type { MessageV2 } from '../session/message-v2';
 import type { ToolResultOutput } from 'ai';
+import type { CompletionOverrides } from '../session/completion-overrides';
 
 export namespace Tool {
   interface Metadata {
@@ -56,6 +57,7 @@ export namespace Tool {
     messageID: string;
     agent: string;
     abort: AbortSignal;
+    completion?: CompletionOverrides;
     callID?: string;
     extra?: { [key: string]: any };
     metadata(input: { title?: string; metadata?: M }): void;

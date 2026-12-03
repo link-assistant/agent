@@ -138,6 +138,7 @@ async function runGateway({
               models: {
                 [model]: {
                   name: model,
+                  reasoning: true,
                   tool_call: tools,
                   structured_output: native,
                   limit: { context: 128000, output: 4096 },
@@ -233,8 +234,16 @@ test('runs ordinary tools before forcing the output tool using a schema file ove
   expect(run.results.map((event) => event.output)).toEqual([verdict]);
 });
 
-test('falls back once when the gateway rejects native schema formatting', async () => {
+test('preserves completion settings when native schema formatting falls back to a tool', async () => {
   const run = await runGateway({
+    args: [
+      '--json-schema',
+      JSON.stringify(schema),
+      '--reasoning-effort',
+      'medium',
+      '--max-output-tokens',
+      '256',
+    ],
     native: true,
     responses: [
       replyText('Draft answer'),
@@ -247,6 +256,12 @@ test('falls back once when the gateway rejects native schema formatting', async 
   });
   expect(run.status, run.context).toBe(0);
   expect(run.requests).toHaveLength(3);
+  for (const request of run.requests) {
+    expect(request).toMatchObject({
+      reasoning_effort: 'medium',
+      max_tokens: 256,
+    });
+  }
   expect(run.requests[1].response_format.type).toBe('json_schema');
   expect(run.requests[2].tool_choice.function.name).toBe('structured_output');
   expect(run.results.map((event) => event.output)).toEqual([verdict]);
@@ -285,7 +300,16 @@ test('rejects missing and invalid forced output tool arguments', async () => {
 
 test('validates a Links Notation schema and emits equivalent LiNo for every continuous Claude turn', async () => {
   const run = await runGateway({
-    args: ['--lino-schema', 'verdict.schema', '--json-standard', 'claude'],
+    args: [
+      '--lino-schema',
+      'verdict.schema',
+      '--json-standard',
+      'claude',
+      '--reasoning-effort',
+      'low',
+      '--max-output-tokens',
+      '128',
+    ],
     schemaFile: encode({ obj: schema }),
     native: true,
     tools: false,
@@ -297,6 +321,10 @@ test('validates a Links Notation schema and emits equivalent LiNo for every cont
     ],
   });
   expect(run.status, run.context).toBe(0);
+  expect(run.requests).toHaveLength(2);
+  for (const request of run.requests) {
+    expect(request).toMatchObject({ reasoning_effort: 'low', max_tokens: 128 });
+  }
   expect(run.results.map((event) => event.output)).toEqual([
     verdict,
     { verdict: 'no' },
