@@ -97,7 +97,7 @@
     "decimal.js": "^10.6.0",
     "diff": "^9.0.0",
     "fuzzysort": "^4.0.2",
-    "glob": "^14.0.4",
+    "glob": "^15.0.0",
     "google-auth-library": "^11.3.3",
     "gpt-tokenizer": "^4.1.0",
     "gray-matter": "^4.0.3",
@@ -108,7 +108,7 @@
     "lino-arguments": "^0.4.1",
     "lino-objects-codec": "^0.9.5",
     "log-lazy": "^1.0.4",
-    "minimatch": "^11.0.5",
+    "minimatch": "^11.0.10",
     "remeda": "^2.58.0",
     "solid-js": "^1.9.18",
     "strip-ansi": "^7.2.0",
@@ -154,8 +154,9 @@
   "overrides": {
     "undici": "^7.16.0",
     "node-domexception": "file:vendor/native-domexception",
-    "glob": "^14.0.4",
-    "minimatch": "^11.0.5"
+    "cross-spawn": "^7.1.2",
+    "glob": "^15.0.0",
+    "minimatch": "^11.0.10"
   },
   "dependencyPins": {
     "web-tree-sitter": "https://github.com/anomalyco/opentui/issues/1550"
