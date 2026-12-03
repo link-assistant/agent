@@ -27,6 +27,7 @@ import {
 import { McpCommand } from './cli/cmd/mcp.ts';
 import { AuthCommand } from './cli/cmd/auth.ts';
 import { ModelsCommand } from './cli/cmd/models.ts';
+import { ToolsCommand } from './cli/cmd/tools.ts';
 import { FormatError } from './cli/error.ts';
 import { UI } from './cli/ui.ts';
 import { errorText } from './util/error-text.ts';
@@ -663,6 +664,7 @@ async function main() {
       .command(AuthCommand)
       // Models subcommand (list, --discover, --refresh, --free)
       .command(ModelsCommand)
+      .command(ToolsCommand)
       // Default command for agent mode (when no subcommand specified)
       .command({
         command: '$0',
@@ -882,6 +884,9 @@ async function main() {
       // See: https://github.com/link-foundation/lino-arguments
       // See: https://github.com/link-assistant/agent/issues/227
       .middleware(async (argv) => {
+        if (argv._[0] === 'tools') {
+          return;
+        }
         // Initialize global config using makeConfig from lino-arguments.
         // Resolves CLI args + env vars + .lenv files in one place.
         // After this call, the global `config` variable is fully resolved.

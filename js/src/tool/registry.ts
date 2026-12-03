@@ -69,28 +69,29 @@ export namespace ToolRegistry {
     custom.push(tool);
   }
 
-  async function all(): Promise<Tool.Info[]> {
-    const custom = await state().then((x) => x.custom);
-    const config = await Config.get();
+  export const builtins = [
+    InvalidTool,
+    BashTool,
+    ReadTool,
+    GlobTool,
+    GrepTool,
+    ListTool,
+    EditTool,
+    WriteTool,
+    TaskTool,
+    WebFetchTool,
+    WebSearchTool,
+    CodeSearchTool,
+    BatchTool,
+    TodoWriteTool,
+    TodoReadTool,
+  ] as const;
 
-    return [
-      InvalidTool,
-      BashTool,
-      ReadTool,
-      GlobTool,
-      GrepTool,
-      ListTool,
-      EditTool,
-      WriteTool,
-      TaskTool,
-      WebFetchTool,
-      WebSearchTool,
-      CodeSearchTool,
-      BatchTool,
-      TodoWriteTool,
-      TodoReadTool,
-      ...custom,
-    ];
+  async function all(): Promise<Tool.Info[]> {
+    const { custom } = await state();
+    // Load configured project state before registering runtime tools.
+    await Config.get();
+    return [...builtins, ...custom];
   }
 
   export async function ids() {

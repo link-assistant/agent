@@ -173,6 +173,7 @@ export namespace MessageV2 {
     id: z.string(),
     sessionID: z.string(),
     messageID: z.string(),
+    sessionRefs: Identifier.schema('session').array().optional(),
   });
 
   export const SnapshotPart = PartBase.extend({
@@ -643,9 +644,9 @@ export namespace MessageV2 {
         mode: 'build',
         error: v1.metadata.error,
       };
-      const parts = v1.parts.flatMap((part): Part[] => {
+      const parts = v1.parts.flatMap((part, index): Part[] => {
         const base = {
-          id: Identifier.ascending('part'),
+          id: Identifier.address('part', v1.id, 'v1', String(index), part.type),
           messageID: v1.id,
           sessionID: v1.metadata.sessionID,
         };
@@ -731,9 +732,9 @@ export namespace MessageV2 {
           modelID: 'opencode',
         },
       };
-      const parts = v1.parts.flatMap((part): Part[] => {
+      const parts = v1.parts.flatMap((part, index): Part[] => {
         const base = {
-          id: Identifier.ascending('part'),
+          id: Identifier.address('part', v1.id, 'v1', String(index), part.type),
           messageID: v1.id,
           sessionID: v1.metadata.sessionID,
         };
@@ -861,7 +862,12 @@ export namespace MessageV2 {
             ) {
               if (part.state.attachments?.length) {
                 result.push({
-                  id: Identifier.ascending('message'),
+                  id: Identifier.address(
+                    'message',
+                    msg.info.id,
+                    'attachment',
+                    part.id
+                  ),
                   role: 'user',
                   parts: [
                     {
@@ -928,27 +934,19 @@ export namespace MessageV2 {
   export const stream = fn(
     Identifier.schema('session'),
     async function* (sessionID) {
-      const list = await Array.fromAsync(
-        await Storage.list(['message', sessionID])
-      );
-      for (let i = list.length - 1; i >= 0; i--) {
-        yield await get({
-          sessionID,
-          messageID: list[i][2],
+      const keys = await Storage.orderedKeys(['message', sessionID]);
+      for (const key of keys.reverse()) {
+        const info = await Storage.read<Info>(key).catch((error) => {
+          if (!Storage.NotFoundError.isInstance(error)) throw error;
         });
+        if (info) yield { info, parts: await parts(info.id) };
       }
     }
   );
 
-  export const parts = fn(Identifier.schema('message'), async (messageID) => {
-    const result = [] as MessageV2.Part[];
-    for (const item of await Storage.list(['part', messageID])) {
-      const read = await Storage.read<MessageV2.Part>(item);
-      result.push(read);
-    }
-    result.sort((a, b) => (a.id > b.id ? 1 : -1));
-    return result;
-  });
+  export const parts = fn(Identifier.schema('message'), (messageID) =>
+    Storage.ordered<Part>(['part', messageID])
+  );
 
   export const get = fn(
     z.object({

@@ -4,6 +4,13 @@ This document lists all tools supported by `@link-assistant/agent`. All tools ar
 
 > ⚠️ **Bun-only** - This package requires [Bun](https://bun.sh) and does NOT support Node.js or Deno.
 
+## Machine-readable catalogue
+
+Run `agent tools` to print the built-in tool catalogue as Links Notation.
+The [published catalogue](js/src/tool/catalogue.lino) includes the original tool
+prompts, structured JSON Schema parameters, registration status, and read-only
+restrictions. See the [link format and compatibility checks](docs/case-studies/issue-347/README.md).
+
 ## File Operations
 
 ### read

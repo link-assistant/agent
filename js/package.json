@@ -105,6 +105,7 @@
     "hono-openapi": "^1.5.0",
     "ignore": "^7.0.14",
     "jsonc-parser": "^3.3.1",
+    "links-notation": "^0.31.3",
     "lino-arguments": "^0.4.1",
     "lino-objects-codec": "^0.9.5",
     "log-lazy": "^1.0.4",

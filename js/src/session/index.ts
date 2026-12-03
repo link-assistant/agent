@@ -8,6 +8,7 @@ import { config, isVerbose } from '../config/config';
 import { Identifier } from '../id/id';
 import type { ModelsDev } from '../provider/models';
 import { Storage } from '../storage/storage';
+import { partSessionReferences } from '../storage/session-record';
 import { Log } from '../util/log';
 import { MessageV2 } from './message-v2';
 import { Instance } from '../project/instance';
@@ -193,18 +194,25 @@ export namespace Session {
         directory: Instance.directory,
       });
       const msgs = await messages({ sessionID: input.sessionID });
+      const clonedIDs = new Map<string, string>();
       for (const msg of msgs) {
-        if (input.messageID && msg.info.id >= input.messageID) break;
+        if (msg.info.id === input.messageID) break;
+        const info = msg.info;
+        const id = Identifier.address('message', session.id, 'fork', info.id);
         const cloned = await updateMessage({
-          ...msg.info,
+          ...info,
+          ...(info.role === 'assistant' && {
+            parentID: clonedIDs.get(info.parentID) ?? info.parentID,
+          }),
           sessionID: session.id,
-          id: Identifier.ascending('message'),
+          id,
         });
+        clonedIDs.set(info.id, id);
 
         for (const part of msg.parts) {
           await updatePart({
             ...part,
-            id: Identifier.ascending('part'),
+            id: Identifier.address('part', cloned.id, 'fork', part.id),
             messageID: cloned.id,
             sessionID: session.id,
           });
@@ -352,6 +360,9 @@ export namespace Session {
       messageID: Identifier.schema('message'),
     }),
     async (input) => {
+      for (const key of await Storage.list(['part', input.messageID])) {
+        await Storage.remove(key);
+      }
       await Storage.remove(['message', input.sessionID, input.messageID]);
       Bus.publish(MessageV2.Event.Removed, {
         sessionID: input.sessionID,
@@ -374,7 +385,10 @@ export namespace Session {
   ]);
 
   export const updatePart = fn(UpdatePartInput, async (input) => {
-    const part = 'delta' in input ? input.part : input;
+    const raw = 'delta' in input ? input.part : input;
+    const sessionRefs = partSessionReferences(raw, raw.sessionRefs);
+    const part =
+      sessionRefs === raw.sessionRefs ? raw : { ...raw, sessionRefs };
     const delta = 'delta' in input ? input.delta : undefined;
     await Storage.write(['part', part.messageID, part.id], part);
     Bus.publish(MessageV2.Event.PartUpdated, {

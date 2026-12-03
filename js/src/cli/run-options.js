@@ -1,3 +1,4 @@
+import { sharedOption } from '../config/shared-options.js';
 import {
   getDefaultModel,
   getDefaultCompactionModel,
@@ -18,7 +19,7 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
 
   const parser = yargs
     .option('model', {
-      type: 'string',
+      ...sharedOption('model'),
       description: 'Model to use in format providerID/modelID',
       default: defaultModel,
     })
@@ -64,16 +65,14 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
       default: true,
     })
     .option('verbose', {
-      type: 'boolean',
+      ...sharedOption('verbose'),
       description:
         'Enable verbose mode to debug API requests (shows system prompt, token counts, etc.)',
-      default: false,
     })
     .option('dry-run', {
-      type: 'boolean',
+      ...sharedOption('dry-run'),
       description:
         'Simulate operations without making actual API calls or package installations (useful for testing)',
-      default: false,
     })
     .option('use-existing-claude-oauth', {
       type: 'boolean',
@@ -122,8 +121,7 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
       default: false,
     })
     .option('resume', {
-      alias: 'r',
-      type: 'string',
+      ...sharedOption('resume'),
       description:
         'Resume a specific session by ID. By default, forks the session with a new UUID. Use --no-fork to continue in the same session.',
     })

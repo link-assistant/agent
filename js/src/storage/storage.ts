@@ -7,6 +7,14 @@ import { Lock } from '../util/lock';
 import { $ } from 'bun';
 import { NamedError } from '../util/error';
 import z from 'zod';
+import { randomUUID } from 'node:crypto';
+import { linoCacheRoot } from '../lino/cache-root';
+import {
+  decodeSessionRecord,
+  encodeSessionRecord,
+  isSessionRecordKind,
+  sessionRecordOrder,
+} from './session-record';
 
 export namespace Storage {
   const log = Log.create({ service: 'storage' });
@@ -19,6 +27,9 @@ export namespace Storage {
       message: z.string(),
     })
   );
+
+  const graphDir = path.join(linoCacheRoot, 'sessions');
+  const storageSeparator = process.platform === 'win32' ? /[\\/]/ : '/';
 
   const MIGRATIONS: Migration[] = [
     async (dir) => {
@@ -182,6 +193,36 @@ export namespace Storage {
         );
       }
     },
+    async (dir) => {
+      for (const kind of ['session', 'message', 'part'] as const) {
+        for await (const file of new Bun.Glob(`${kind}/*/*.json`).scan({
+          cwd: dir,
+        })) {
+          const key = file.slice(0, -5).split(storageSeparator);
+          const target = graphPath(key)!;
+          using _ = await Lock.write(target);
+          if (await Bun.file(target).exists()) continue;
+          const [, container, id] = key;
+          const content = await Bun.file(path.join(dir, file))
+            .json()
+            .catch((error) => {
+              if (!missing(error)) throw error;
+            });
+          if (content !== undefined)
+            await writeGraph(
+              target,
+              encodeSessionRecord(
+                kind,
+                id,
+                container,
+                legacyOrder(id),
+                content
+              ),
+              { migrate: true }
+            );
+        }
+      }
+    },
   ];
 
   const state = lazy(async () => {
@@ -190,10 +231,11 @@ export namespace Storage {
       .text()
       .then((x) => parseInt(x.trim(), 10))
       .catch(() => 0);
+    await fs.mkdir(dir, { recursive: true });
     for (let index = migration; index < MIGRATIONS.length; index++) {
       log.info(() => ({ message: 'running migration', index }));
-      const migration = MIGRATIONS[index];
-      await migration(dir).catch((migrationError) =>
+      const runMigration = MIGRATIONS[index];
+      await runMigration(dir).catch((migrationError) => {
         log.error(() => ({
           message: 'failed to run migration',
           index,
@@ -205,8 +247,10 @@ export namespace Storage {
                   stack: migrationError.stack,
                 }
               : String(migrationError),
-        }))
-      );
+        }));
+        // Keep the link migration retryable after a partial conversion.
+        if (index >= 2) throw migrationError;
+      });
       await Bun.write(path.join(dir, 'migration'), (index + 1).toString());
     }
     return {
@@ -214,43 +258,188 @@ export namespace Storage {
     };
   });
 
+  function graphPath(key: string[]) {
+    if (key.length === 3 && isSessionRecordKind(key[0]))
+      return path.join(graphDir, ...key) + '.lino';
+  }
+
+  function legacyOrder(id: string) {
+    return `0-${id}`;
+  }
+
+  let lastWrite = 0;
+  function nextOrder() {
+    // Preserve insertion order across updates and same-millisecond writes.
+    const now = Math.floor(
+      (performance.timeOrigin + performance.now()) * 1_000
+    );
+    lastWrite = Math.max(lastWrite + 1, now);
+    return `1-${String(lastWrite).padStart(16, '0')}`;
+  }
+
+  function missing(error: unknown) {
+    return (error as NodeJS.ErrnoException)?.code === 'ENOENT';
+  }
+
+  async function readRecord<T>(key: string[], json: string, graph?: string) {
+    if (graph) {
+      const [kind, container, id] = key;
+      const notation = await fs.readFile(graph, 'utf8').catch((error) => {
+        if (!missing(error)) throw error;
+      });
+      if (notation !== undefined && isSessionRecordKind(kind))
+        return decodeSessionRecord<T>(notation, kind, id, container);
+    }
+    return {
+      content: (await Bun.file(json).json()) as T,
+      order: legacyOrder(key.at(-1)!),
+    };
+  }
+
+  async function writeGraph(
+    target: string,
+    notation: string,
+    options?: { migrate: true }
+  ) {
+    const directory = path.dirname(target);
+    await fs.mkdir(directory, { recursive: true, mode: 0o700 });
+    const temporary = path.join(directory, `.tmp-${randomUUID()}`);
+    try {
+      await fs.writeFile(temporary, notation, { mode: 0o600, flag: 'wx' });
+      if (options?.migrate) {
+        // Publish only if the destination is absent. Another process can have
+        // migrated and updated the record since we read the legacy JSON.
+        await fs.link(temporary, target).catch((error) => {
+          if (error.code !== 'EEXIST') throw error;
+        });
+      } else {
+        await fs.rename(temporary, target);
+      }
+    } finally {
+      await fs.rm(temporary, { force: true });
+    }
+  }
+
   export async function remove(key: string[]) {
-    const dir = await state().then((x) => x.dir);
-    const target = path.join(dir, ...key) + '.json';
+    const { dir } = await state();
+    const json = path.join(dir, ...key) + '.json';
+    const graph = graphPath(key);
     return withErrorHandling(async () => {
-      await fs.unlink(target).catch(() => {});
+      using _ = await Lock.write(graph ?? json);
+      // Remove the fallback first, so an interrupted delete cannot restore it.
+      await fs.rm(json, { force: true });
+      if (graph) await fs.rm(graph, { force: true });
     });
   }
 
   export async function read<T>(key: string[]) {
-    const dir = await state().then((x) => x.dir);
-    const target = path.join(dir, ...key) + '.json';
-    return withErrorHandling(async () => {
-      using _ = await Lock.read(target);
-      const result = await Bun.file(target).json();
-      return result as T;
-    });
+    const { dir } = await state();
+    return withErrorHandling(
+      async () => (await readEntry<T>(dir, key)).content
+    );
+  }
+
+  async function readEntry<T>(dir: string, key: string[]) {
+    const json = path.join(dir, ...key) + '.json';
+    const graph = graphPath(key);
+    using _ = await Lock.read(graph ?? json);
+    return readRecord<T>(key, json, graph);
   }
 
   export async function update<T>(key: string[], fn: (draft: T) => void) {
-    const dir = await state().then((x) => x.dir);
-    const target = path.join(dir, ...key) + '.json';
+    const { dir } = await state();
+    const json = path.join(dir, ...key) + '.json';
+    const graph = graphPath(key);
     return withErrorHandling(async () => {
-      using _ = await Lock.write(target);
-      const content = await Bun.file(target).json();
+      using _ = await Lock.write(graph ?? json);
+      const { content, order } = await readRecord<T>(key, json, graph);
       fn(content);
-      await Bun.write(target, JSON.stringify(content, null, 2));
-      return content as T;
+      const [kind, container, id] = key;
+      if (graph && isSessionRecordKind(kind)) {
+        await writeGraph(
+          graph,
+          encodeSessionRecord(kind, id, container, order, content)
+        );
+      } else {
+        await Bun.write(json, JSON.stringify(content, null, 2));
+      }
+      return content;
     });
   }
 
   export async function write<T>(key: string[], content: T) {
-    const dir = await state().then((x) => x.dir);
-    const target = path.join(dir, ...key) + '.json';
+    const order = nextOrder();
+    const { dir } = await state();
+    const json = path.join(dir, ...key) + '.json';
+    const graph = graphPath(key);
     return withErrorHandling(async () => {
-      using _ = await Lock.write(target);
-      await Bun.write(target, JSON.stringify(content, null, 2));
+      using _ = await Lock.write(graph ?? json);
+      const [kind, container, id] = key;
+      if (graph && isSessionRecordKind(kind)) {
+        const previous = await readOrder(id, json, graph);
+        await writeGraph(
+          graph,
+          encodeSessionRecord(kind, id, container, previous ?? order, content)
+        );
+      } else {
+        await Bun.write(json, JSON.stringify(content, null, 2));
+      }
     });
+  }
+
+  export async function ordered<T>(prefix: string[]): Promise<T[]> {
+    const { dir } = await state();
+    const records = [];
+    for (const key of await list(prefix)) {
+      const record = await readEntry<T>(dir, key).catch((error) => {
+        // A concurrent delete can remove a listed record before the read.
+        if (!missing(error)) throw error;
+      });
+      if (record) records.push(record);
+    }
+    records.sort(compareOrder);
+    return records.map((entry) => entry.content);
+  }
+
+  async function readOrder(id: string, json: string, graph: string) {
+    try {
+      // The order is the first duplet, so scanning history does not load the
+      // payloads of messages behind the current compaction boundary.
+      const file = Bun.file(graph);
+      const header = await file.slice(0, 2048).text();
+      const end = header.indexOf('\n');
+      const order =
+        sessionRecordOrder(
+          id,
+          end === -1 ? await file.text() : header.slice(0, end)
+        ) ?? sessionRecordOrder(id, await file.text());
+      if (order === undefined)
+        throw new Error(`Missing order link for session record: ${id}`);
+      return order;
+    } catch (error) {
+      if (!missing(error)) throw error;
+      if (await Bun.file(json).exists()) return legacyOrder(id);
+    }
+  }
+
+  export async function orderedKeys(prefix: ['message', string]) {
+    const { dir } = await state();
+    const records: { key: string[]; order: string }[] = [];
+    for (const key of await list(prefix)) {
+      const graph = graphPath(key)!;
+      using _ = await Lock.read(graph);
+      const order = await readOrder(
+        key[2],
+        path.join(dir, ...key) + '.json',
+        graph
+      );
+      if (order !== undefined) records.push({ key, order });
+    }
+    return records.sort(compareOrder).map(({ key }) => key);
+  }
+
+  function compareOrder(a: { order: string }, b: { order: string }) {
+    return a.order < b.order ? -1 : a.order > b.order ? 1 : 0;
   }
 
   async function withErrorHandling<T>(body: () => Promise<T>) {
@@ -266,22 +455,29 @@ export namespace Storage {
     });
   }
 
-  const glob = new Bun.Glob('**/*');
-  export async function list(prefix: string[]) {
-    const dir = await state().then((x) => x.dir);
+  async function listFiles(dir: string, prefix: string[], extension: string) {
+    const files = [];
     try {
-      const result = await Array.fromAsync(
-        glob.scan({
-          cwd: path.join(dir, ...prefix),
-          onlyFiles: true,
-        })
-      ).then((results) =>
-        results.map((x) => [...prefix, ...x.slice(0, -5).split(path.sep)])
-      );
-      result.sort();
-      return result;
-    } catch {
-      return [];
+      for await (const file of new Bun.Glob(`**/*${extension}`).scan({
+        cwd: path.join(dir, ...prefix),
+        onlyFiles: true,
+      })) {
+        files.push(file.slice(0, -extension.length));
+      }
+    } catch (error) {
+      if (!missing(error)) throw error;
     }
+    return files;
+  }
+
+  export async function list(prefix: string[]) {
+    const { dir } = await state();
+    const files = await listFiles(dir, prefix, '.json');
+    if (isSessionRecordKind(prefix[0])) {
+      files.push(...(await listFiles(graphDir, prefix, '.lino')));
+    }
+    return [...new Set(files)]
+      .sort()
+      .map((file) => [...prefix, ...file.split(storageSeparator)]);
   }
 }

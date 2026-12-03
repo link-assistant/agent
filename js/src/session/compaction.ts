@@ -301,7 +301,13 @@ export namespace SessionCompaction {
     }
     const system = [...SystemPrompt.summarize(model.providerID)];
     const msg = (await Session.updateMessage({
-      id: Identifier.ascending('message'),
+      id: Identifier.occurrence(
+        'message',
+        input.sessionID,
+        'assistant',
+        input.parentID,
+        'compaction'
+      ),
       role: 'assistant',
       parentID: input.parentID,
       sessionID: input.sessionID,
@@ -438,7 +444,12 @@ export namespace SessionCompaction {
     }
     if (result === 'continue') {
       const continueMsg = await Session.updateMessage({
-        id: Identifier.ascending('message'),
+        id: Identifier.occurrence(
+          'message',
+          input.sessionID,
+          'user',
+          'continue'
+        ),
         role: 'user',
         sessionID: input.sessionID,
         time: {
@@ -448,7 +459,7 @@ export namespace SessionCompaction {
         model: input.model,
       });
       await Session.updatePart({
-        id: Identifier.ascending('part'),
+        id: Identifier.address('part', continueMsg.id, 'text', 'continue'),
         messageID: continueMsg.id,
         sessionID: input.sessionID,
         type: 'text',
@@ -474,7 +485,12 @@ export namespace SessionCompaction {
     }),
     async (input) => {
       const msg = await Session.updateMessage({
-        id: Identifier.ascending('message'),
+        id: Identifier.occurrence(
+          'message',
+          input.sessionID,
+          'user',
+          'compaction'
+        ),
         role: 'user',
         model: input.model,
         sessionID: input.sessionID,
@@ -484,7 +500,7 @@ export namespace SessionCompaction {
         },
       });
       await Session.updatePart({
-        id: Identifier.ascending('part'),
+        id: Identifier.address('part', msg.id, 'compaction'),
         messageID: msg.id,
         sessionID: msg.sessionID,
         type: 'compaction',

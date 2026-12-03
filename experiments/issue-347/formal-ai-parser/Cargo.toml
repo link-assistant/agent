@@ -1,0 +1,8 @@
+[package]
+name = "agent-formal-ai-catalogue-check"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+links-notation = { version = "=0.23.0", default-features = false }

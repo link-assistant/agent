@@ -1,5 +1,5 @@
 import z from 'zod';
-import { randomBytes } from 'crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 export namespace Identifier {
   const prefixes = {
@@ -12,6 +12,26 @@ export namespace Identifier {
 
   export function schema(prefix: keyof typeof prefixes) {
     return z.string().startsWith(prefixes[prefix]);
+  }
+
+  export function address(
+    prefix: 'message' | 'part',
+    parent: string,
+    ...structure: string[]
+  ) {
+    const hash = createHash('sha256')
+      .update(JSON.stringify(['agent.record.v1', prefix, parent, ...structure]))
+      .digest('hex');
+    return `${prefixes[prefix]}_${hash}`;
+  }
+
+  // Distinguish repeated occurrences that have the same immutable structure.
+  export function occurrence(
+    prefix: 'message' | 'part',
+    parent: string,
+    ...structure: string[]
+  ) {
+    return address(prefix, parent, ...structure, randomUUID());
   }
 
   const LENGTH = 26;

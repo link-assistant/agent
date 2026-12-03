@@ -11,6 +11,11 @@
 
 Agent sends all of these to the Formal AI server as the canonical model id `formal-ai`.
 
+The built-in tool catalogue is available as [Links Notation](../js/src/tool/catalogue.lino)
+and via `agent tools`. Consumers can follow the catalogue links to each tool's
+parameter schema and prompt. The [compatibility check](case-studies/issue-347/README.md#verification)
+uses the same Links Notation parser dependency as Formal AI.
+
 ## Quick Start
 
 1. Install the Formal AI CLI:
