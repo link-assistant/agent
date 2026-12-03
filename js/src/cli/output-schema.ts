@@ -24,7 +24,7 @@ export async function readOutputSchema(
     const inline =
       input.trimStart().startsWith('{') ||
       /[\r\n]/.test(input) ||
-      (format === 'json' && /^(?:true|false)$/.test(input.trim()));
+      /^(?:true|false)$/.test(input.trim());
     const source = inline
       ? input
       : await readFile(input, 'utf8').catch((error) => {

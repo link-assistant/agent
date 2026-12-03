@@ -469,7 +469,18 @@ For example, the following schema requires a boolean `approved` field.
 
 ```bash
 agent --compact-json --prompt 'Approve the request.' \
-  --lino-schema '(type "object" properties (approved (type "boolean")) required ("approved") additionalProperties false)'
+  --lino-schema '(
+  type "object"
+  properties (
+    approved (
+      type "boolean"
+    )
+  )
+  required (
+    "approved"
+  )
+  additionalProperties false
+)'
 ```
 
 With this option the event also includes a `lino` string containing the result

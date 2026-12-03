@@ -323,6 +323,16 @@ test('fails an invalid schema before contacting the provider', async () => {
   await expect(readOutputSchema('{}', '()')).rejects.toThrow('Use either');
 });
 
+test('reads inline Links Notation object and boolean schemas', async () => {
+  await expect(
+    readOutputSchema(undefined, encode({ obj: schema }))
+  ).resolves.toEqual({ format: 'lino', schema });
+  await expect(readOutputSchema(undefined, 'true')).resolves.toEqual({
+    format: 'lino',
+    schema: true,
+  });
+});
+
 test('wraps non-object results while still validating local references and formats', () => {
   const step = structuredOutputStep(
     {
