@@ -21,6 +21,10 @@
  * See: https://github.com/link-assistant/agent/issues/227
  */
 import { makeConfig, getenv } from 'lino-arguments';
+import { sharedOption } from './shared-options.js';
+
+const verboseOption = sharedOption('verbose');
+const dryRunOption = sharedOption('dry-run');
 
 // ─── Agent Configuration (CLI flags, env vars, .lenv) ──────────────────────
 
@@ -244,14 +248,14 @@ function buildAgentConfigOptions({
   return (
     yargs
       .option('verbose', {
-        type: 'boolean',
+        ...verboseOption,
         description: 'Enable verbose mode to debug API requests',
-        default: getenv('LINK_ASSISTANT_AGENT_VERBOSE', false),
+        default: getenv('LINK_ASSISTANT_AGENT_VERBOSE', verboseOption.default),
       })
       .option('dry-run', {
-        type: 'boolean',
+        ...dryRunOption,
         description: 'Simulate operations without making actual API calls',
-        default: getenv('LINK_ASSISTANT_AGENT_DRY_RUN', false),
+        default: getenv('LINK_ASSISTANT_AGENT_DRY_RUN', dryRunOption.default),
       })
       .option('generate-title', {
         type: 'boolean',

@@ -214,8 +214,14 @@ export async function resolveTools(input: {
       );
       const normalized = MCP.normalizeResult(result);
       const attachments: MessageV2.FilePart[] = normalized.attachments.map(
-        (attachment) => ({
-          id: Identifier.ascending('part'),
+        (attachment, index) => ({
+          id: Identifier.address(
+            'part',
+            input.processor.message.id,
+            'mcp-attachment',
+            opts?.toolCallId ?? key,
+            String(index)
+          ),
           sessionID: input.sessionID,
           messageID: input.processor.message.id,
           type: 'file',
@@ -241,7 +247,9 @@ export async function resolveTools(input: {
 export async function createUserMessage(input: PromptInput) {
   const agent = await Agent.get(input.agent ?? 'build');
   const info: MessageV2.Info = {
-    id: input.messageID ?? Identifier.ascending('message'),
+    id:
+      input.messageID ??
+      Identifier.occurrence('message', input.sessionID, 'user'),
     role: 'user',
     sessionID: input.sessionID,
     time: {
@@ -262,7 +270,17 @@ export async function createUserMessage(input: PromptInput) {
   };
 
   const parts = await Promise.all(
-    input.parts.map(async (part): Promise<MessageV2.Part[]> => {
+    input.parts.map(async (part, index): Promise<MessageV2.Part[]> => {
+      let output = 0;
+      const partID = () =>
+        Identifier.address(
+          'part',
+          info.id,
+          'input',
+          part.type,
+          String(index),
+          String(output++)
+        );
       if (part.type === 'file') {
         const url = new URL(part.url);
         switch (url.protocol) {
@@ -270,7 +288,7 @@ export async function createUserMessage(input: PromptInput) {
             if (part.mime === 'text/plain') {
               return [
                 {
-                  id: Identifier.ascending('part'),
+                  id: partID(),
                   messageID: info.id,
                   sessionID: input.sessionID,
                   type: 'text',
@@ -278,7 +296,7 @@ export async function createUserMessage(input: PromptInput) {
                   text: `Called the Read tool with the following input: ${JSON.stringify({ filePath: part.filename })}`,
                 },
                 {
-                  id: Identifier.ascending('part'),
+                  id: partID(),
                   messageID: info.id,
                   sessionID: input.sessionID,
                   type: 'text',
@@ -287,7 +305,7 @@ export async function createUserMessage(input: PromptInput) {
                 },
                 {
                   ...part,
-                  id: part.id ?? Identifier.ascending('part'),
+                  id: part.id ?? partID(),
                   messageID: info.id,
                   sessionID: input.sessionID,
                 },
@@ -325,7 +343,7 @@ export async function createUserMessage(input: PromptInput) {
 
               const pieces: MessageV2.Part[] = [
                 {
-                  id: Identifier.ascending('part'),
+                  id: partID(),
                   messageID: info.id,
                   sessionID: input.sessionID,
                   type: 'text',
@@ -346,7 +364,7 @@ export async function createUserMessage(input: PromptInput) {
                   });
                   pieces.push(
                     {
-                      id: Identifier.ascending('part'),
+                      id: partID(),
                       messageID: info.id,
                       sessionID: input.sessionID,
                       type: 'text',
@@ -355,7 +373,7 @@ export async function createUserMessage(input: PromptInput) {
                     },
                     {
                       ...part,
-                      id: part.id ?? Identifier.ascending('part'),
+                      id: part.id ?? partID(),
                       messageID: info.id,
                       sessionID: input.sessionID,
                     }
@@ -375,7 +393,7 @@ export async function createUserMessage(input: PromptInput) {
                     }).toObject(),
                   });
                   pieces.push({
-                    id: Identifier.ascending('part'),
+                    id: partID(),
                     messageID: info.id,
                     sessionID: input.sessionID,
                     type: 'text',
@@ -401,7 +419,7 @@ export async function createUserMessage(input: PromptInput) {
               );
               return [
                 {
-                  id: Identifier.ascending('part'),
+                  id: partID(),
                   messageID: info.id,
                   sessionID: input.sessionID,
                   type: 'text',
@@ -409,7 +427,7 @@ export async function createUserMessage(input: PromptInput) {
                   text: `Called the list tool with the following input: ${JSON.stringify(args)}`,
                 },
                 {
-                  id: Identifier.ascending('part'),
+                  id: partID(),
                   messageID: info.id,
                   sessionID: input.sessionID,
                   type: 'text',
@@ -418,7 +436,7 @@ export async function createUserMessage(input: PromptInput) {
                 },
                 {
                   ...part,
-                  id: part.id ?? Identifier.ascending('part'),
+                  id: part.id ?? partID(),
                   messageID: info.id,
                   sessionID: input.sessionID,
                 },
@@ -429,7 +447,7 @@ export async function createUserMessage(input: PromptInput) {
             FileTime.read(input.sessionID, filepath);
             return [
               {
-                id: Identifier.ascending('part'),
+                id: partID(),
                 messageID: info.id,
                 sessionID: input.sessionID,
                 type: 'text',
@@ -437,7 +455,7 @@ export async function createUserMessage(input: PromptInput) {
                 synthetic: true,
               },
               {
-                id: part.id ?? Identifier.ascending('part'),
+                id: part.id ?? partID(),
                 messageID: info.id,
                 sessionID: input.sessionID,
                 type: 'file',
@@ -455,13 +473,13 @@ export async function createUserMessage(input: PromptInput) {
       if (part.type === 'agent') {
         return [
           {
-            id: Identifier.ascending('part'),
             ...part,
+            id: part.id ?? partID(),
             messageID: info.id,
             sessionID: input.sessionID,
           },
           {
-            id: Identifier.ascending('part'),
+            id: partID(),
             messageID: info.id,
             sessionID: input.sessionID,
             type: 'text',
@@ -475,8 +493,8 @@ export async function createUserMessage(input: PromptInput) {
 
       return [
         {
-          id: Identifier.ascending('part'),
           ...part,
+          id: part.id ?? partID(),
           messageID: info.id,
           sessionID: input.sessionID,
         },
@@ -505,7 +523,7 @@ export function insertReminders(input: {
   if (!userMessage) return input.messages;
   if (input.agent.name === 'plan') {
     userMessage.parts.push({
-      id: Identifier.ascending('part'),
+      id: Identifier.address('part', userMessage.info.id, 'plan-reminder'),
       messageID: userMessage.info.id,
       sessionID: userMessage.info.sessionID,
       type: 'text',
@@ -518,7 +536,7 @@ export function insertReminders(input: {
   );
   if (wasPlan && input.agent.name === 'build') {
     userMessage.parts.push({
-      id: Identifier.ascending('part'),
+      id: Identifier.address('part', userMessage.info.id, 'build-reminder'),
       messageID: userMessage.info.id,
       sessionID: userMessage.info.sessionID,
       type: 'text',
@@ -585,7 +603,12 @@ export async function ensureTitle(input: {
   const titleModelMessages = await MessageV2.toModelMessage([
     {
       info: {
-        id: Identifier.ascending('message'),
+        id: Identifier.address(
+          'message',
+          input.session.id,
+          'title',
+          input.message.info.id
+        ),
         role: 'user',
         sessionID: input.session.id,
         time: {

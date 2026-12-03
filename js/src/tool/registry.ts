@@ -69,10 +69,8 @@ export namespace ToolRegistry {
     custom.push(tool);
   }
 
-  async function all(): Promise<Tool.Info[]> {
-    const custom = await state().then((x) => x.custom);
-    const config = await Config.get();
-
+  export function builtins(): Tool.Info[] {
+    // Task and batch import session code that also uses this registry.
     return [
       InvalidTool,
       BashTool,
@@ -89,8 +87,14 @@ export namespace ToolRegistry {
       BatchTool,
       TodoWriteTool,
       TodoReadTool,
-      ...custom,
     ];
+  }
+
+  async function all(): Promise<Tool.Info[]> {
+    const { custom } = await state();
+    // Load configured project state before registering runtime tools.
+    await Config.get();
+    return [...builtins(), ...custom];
   }
 
   export async function ids() {

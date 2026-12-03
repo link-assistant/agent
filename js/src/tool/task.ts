@@ -12,6 +12,20 @@ import { iife } from '../util/iife';
 import { defer } from '../util/defer';
 import { getDefaultModelParts } from '../cli/defaults';
 
+export const TaskParameters = z.object({
+  description: z
+    .string()
+    .describe('A short (3-5 words) description of the task'),
+  prompt: z.string().describe('The task for the agent to perform'),
+  subagent_type: z
+    .string()
+    .describe('The type of specialized agent to use for this task'),
+  session_id: z
+    .string()
+    .describe('Existing Task session to continue')
+    .optional(),
+});
+
 export const TaskTool = Tool.define('task', async () => {
   const agents = await Agent.list().then((x) =>
     x.filter((a) => a.mode !== 'primary')
@@ -27,19 +41,7 @@ export const TaskTool = Tool.define('task', async () => {
   );
   return {
     description,
-    parameters: z.object({
-      description: z
-        .string()
-        .describe('A short (3-5 words) description of the task'),
-      prompt: z.string().describe('The task for the agent to perform'),
-      subagent_type: z
-        .string()
-        .describe('The type of specialized agent to use for this task'),
-      session_id: z
-        .string()
-        .describe('Existing Task session to continue')
-        .optional(),
-    }),
+    parameters: TaskParameters,
     async execute(params, ctx) {
       const agent = await Agent.get(params.subagent_type);
       if (!agent)
@@ -81,7 +83,12 @@ export const TaskTool = Tool.define('task', async () => {
         },
       });
 
-      const messageID = Identifier.ascending('message');
+      const messageID = Identifier.occurrence(
+        'message',
+        session.id,
+        'user',
+        'task'
+      );
       const parts: Record<string, MessageV2.ToolPart> = {};
       const unsub = Bus.subscribe(MessageV2.Event.PartUpdated, async (evt) => {
         if (evt.properties.part.sessionID !== session.id) return;
@@ -91,9 +98,7 @@ export const TaskTool = Tool.define('task', async () => {
         ctx.metadata({
           title: params.description,
           metadata: {
-            summary: Object.values(parts).sort((a, b) =>
-              a.id?.localeCompare(b.id)
-            ),
+            summary: Object.values(parts),
             sessionId: session.id,
           },
         });

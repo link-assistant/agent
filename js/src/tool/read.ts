@@ -153,7 +153,12 @@ export const ReadTool = Tool.define('read', {
         },
         attachments: [
           {
-            id: Identifier.ascending('part'),
+            id: Identifier.occurrence(
+              'part',
+              ctx.messageID,
+              'read',
+              params.filePath
+            ),
             sessionID: ctx.sessionID,
             messageID: ctx.messageID,
             type: 'file',

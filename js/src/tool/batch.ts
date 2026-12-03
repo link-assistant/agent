@@ -45,7 +45,12 @@ export const BatchTool = Tool.define('batch', async () => {
 
       const executeCall = async (call: (typeof toolCalls)[0]) => {
         const callStartTime = Date.now();
-        const partID = Identifier.ascending('part');
+        const partID = Identifier.occurrence(
+          'part',
+          ctx.messageID,
+          'batch',
+          call.tool
+        );
 
         try {
           if (DISALLOWED.has(call.tool)) {
@@ -143,7 +148,12 @@ export const BatchTool = Tool.define('batch', async () => {
       // Add discarded calls as errors
       const now = Date.now();
       for (const call of discardedCalls) {
-        const partID = Identifier.ascending('part');
+        const partID = Identifier.occurrence(
+          'part',
+          ctx.messageID,
+          'batch',
+          call.tool
+        );
         await Session.updatePart({
           id: partID,
           messageID: ctx.messageID,

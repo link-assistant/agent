@@ -4,7 +4,6 @@ import { Snapshot } from '../snapshot';
 import { MessageV2 } from './message-v2';
 import { Session } from '.';
 import { Log } from '../util/log';
-import { splitWhen } from 'remeda';
 import { Storage } from '../storage/storage';
 import { Bus } from '../bus';
 import { SessionPrompt } from './prompt';
@@ -87,32 +86,30 @@ export namespace SessionRevert {
   export async function cleanup(session: Session.Info) {
     if (!session.revert) return;
     const sessionID = session.id;
-    let msgs = await Session.messages({ sessionID });
-    const messageID = session.revert.messageID;
-    const [preserve, remove] = splitWhen(msgs, (x) => x.info.id === messageID);
-    msgs = preserve;
-    for (const msg of remove) {
-      await Storage.remove(['message', sessionID, msg.info.id]);
-      await Bus.publish(MessageV2.Event.Removed, {
-        sessionID: sessionID,
-        messageID: msg.info.id,
-      });
-    }
-    const last = preserve.at(-1);
-    if (session.revert.partID && last) {
+    const messages = await Session.messages({ sessionID });
+    const index = messages.findIndex(
+      ({ info }) => info.id === session.revert?.messageID
+    );
+    if (index >= 0) {
       const partID = session.revert.partID;
-      const [preserveParts, removeParts] = splitWhen(
-        last.parts,
-        (x) => x.id === partID
-      );
-      last.parts = preserveParts;
-      for (const part of removeParts) {
-        await Storage.remove(['part', last.info.id, part.id]);
-        await Bus.publish(MessageV2.Event.PartRemoved, {
-          sessionID: sessionID,
-          messageID: last.info.id,
-          partID: part.id,
-        });
+      for (const msg of messages.slice(partID ? index + 1 : index)) {
+        await Session.removeMessage({ sessionID, messageID: msg.info.id });
+      }
+      if (partID) {
+        const boundary = messages[index];
+        const partIndex = boundary.parts.findIndex(
+          (part) => part.id === partID
+        );
+        if (partIndex >= 0) {
+          for (const part of boundary.parts.slice(partIndex)) {
+            await Storage.remove(['part', boundary.info.id, part.id]);
+            await Bus.publish(MessageV2.Event.PartRemoved, {
+              sessionID,
+              messageID: boundary.info.id,
+              partID: part.id,
+            });
+          }
+        }
       }
     }
     await Session.update(sessionID, (draft) => {

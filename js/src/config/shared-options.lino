@@ -1,0 +1,7 @@
+config.vocabulary: config.schema config.v1
+config.option.verbose: config.option config.boolean.default-false
+config.option.dry-run: config.option config.boolean.default-false
+config.option.model: config.option config.string
+config.option.resume: config.option config.string
+config.boolean.default-false: boolean false
+config.resume.alias: config.option.resume r

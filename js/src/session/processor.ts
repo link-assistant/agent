@@ -129,7 +129,12 @@ export namespace SessionProcessor {
         return part;
       }
       const part = (await Session.updatePart({
-        id: Identifier.ascending('part'),
+        id: Identifier.occurrence(
+          'part',
+          input.assistantMessage.id,
+          'tool',
+          id
+        ),
         messageID: input.assistantMessage.id,
         sessionID: input.assistantMessage.sessionID,
         type: 'tool',
@@ -188,7 +193,12 @@ export namespace SessionProcessor {
                     continue;
                   }
                   reasoningMap[value.id] = {
-                    id: Identifier.ascending('part'),
+                    id: Identifier.occurrence(
+                      'part',
+                      input.assistantMessage.id,
+                      'reasoning',
+                      value.id
+                    ),
                     messageID: input.assistantMessage.id,
                     sessionID: input.assistantMessage.sessionID,
                     type: 'reasoning',
@@ -229,7 +239,14 @@ export namespace SessionProcessor {
 
                 case 'tool-input-start':
                   const part = await Session.updatePart({
-                    id: toolcalls[value.id]?.id ?? Identifier.ascending('part'),
+                    id:
+                      toolcalls[value.id]?.id ??
+                      Identifier.occurrence(
+                        'part',
+                        input.assistantMessage.id,
+                        'tool',
+                        value.id
+                      ),
                     messageID: input.assistantMessage.id,
                     sessionID: input.assistantMessage.sessionID,
                     type: 'tool',
@@ -404,7 +421,11 @@ export namespace SessionProcessor {
                 case 'start-step':
                   snapshot = await Snapshot.track();
                   await Session.updatePart({
-                    id: Identifier.ascending('part'),
+                    id: Identifier.occurrence(
+                      'part',
+                      input.assistantMessage.id,
+                      'step-start'
+                    ),
                     messageID: input.assistantMessage.id,
                     sessionID: input.sessionID,
                     snapshot,
@@ -590,7 +611,11 @@ export namespace SessionProcessor {
                   }
 
                   await Session.updatePart({
-                    id: Identifier.ascending('part'),
+                    id: Identifier.occurrence(
+                      'part',
+                      input.assistantMessage.id,
+                      'step-finish'
+                    ),
                     reason: finishReason,
                     snapshot: await Snapshot.track(),
                     messageID: input.assistantMessage.id,
@@ -606,7 +631,12 @@ export namespace SessionProcessor {
                     const patch = await Snapshot.patch(snapshot);
                     if (patch.files.length) {
                       await Session.updatePart({
-                        id: Identifier.ascending('part'),
+                        id: Identifier.occurrence(
+                          'part',
+                          input.assistantMessage.id,
+                          'patch',
+                          patch.hash
+                        ),
                         messageID: input.assistantMessage.id,
                         sessionID: input.sessionID,
                         type: 'patch',
@@ -635,7 +665,12 @@ export namespace SessionProcessor {
 
                 case 'text-start':
                   currentText = {
-                    id: Identifier.ascending('part'),
+                    id: Identifier.occurrence(
+                      'part',
+                      input.assistantMessage.id,
+                      'text',
+                      value.id
+                    ),
                     messageID: input.assistantMessage.id,
                     sessionID: input.assistantMessage.sessionID,
                     type: 'text',
@@ -943,7 +978,11 @@ export namespace SessionProcessor {
           if (output) {
             input.assistantMessage.structuredOutput = output.output;
             await Session.updatePart({
-              id: Identifier.ascending('part'),
+              id: Identifier.address(
+                'part',
+                input.assistantMessage.id,
+                'structured-output'
+              ),
               messageID: input.assistantMessage.id,
               sessionID: input.sessionID,
               type: 'text',

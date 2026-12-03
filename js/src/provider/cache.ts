@@ -8,7 +8,7 @@
  * Usage:
  *   agent --model link-assistant/cache/opencode -p "hello"  # Uses cached responses
  *
- * Cache location: ./data/api-cache/{provider}/{model}/
+ * Cache location: $XDG_DATA_HOME/link-assistant-agent/api-cache/{provider}/{model}/
  * Format: Links Notation files with .lino extension
  *
  * @see https://github.com/link-assistant/agent/issues/89
@@ -25,13 +25,14 @@ import { createEchoModel } from './echo';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { linoCacheRoot } from '../lino/cache-root';
 // @ts-ignore - lino-objects-codec is a JavaScript library
 import { encode, decode } from 'lino-objects-codec';
 
 const log = Log.create({ service: 'provider.cache' });
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const CACHE_ROOT = join(__dirname, '../../data/api-cache');
+const LEGACY_CACHE_ROOT = join(__dirname, '../../data/api-cache');
 
 /**
  * Generate a cache key from the prompt
@@ -55,7 +56,7 @@ function generateCacheKey(
  * Uses .lino extension for Links Notation format
  */
 function getCachePath(provider: string, model: string, key: string): string {
-  return join(CACHE_ROOT, provider, model, `${key}.lino`);
+  return join(linoCacheRoot, provider, model, `${key}.lino`);
 }
 
 /**
@@ -156,7 +157,11 @@ export function createCacheModel(
       const cachePath = getCachePath(providerId, modelId, cacheKey);
 
       // Try to load from cache first
-      const cached = loadCachedResponse(cachePath);
+      const cached =
+        loadCachedResponse(cachePath) ??
+        loadCachedResponse(
+          join(LEGACY_CACHE_ROOT, providerId, modelId, `${cacheKey}.lino`)
+        );
       if (cached) {
         log.info('Using cached response', { providerId, modelId, cacheKey });
         return cached;
@@ -182,7 +187,11 @@ export function createCacheModel(
       const cachePath = getCachePath(providerId, modelId, cacheKey);
 
       // Try to load from cache first
-      const cached = loadCachedResponse(cachePath);
+      const cached =
+        loadCachedResponse(cachePath) ??
+        loadCachedResponse(
+          join(LEGACY_CACHE_ROOT, providerId, modelId, `${cacheKey}.lino`)
+        );
       if (cached) {
         log.info('Using cached streaming response', {
           providerId,

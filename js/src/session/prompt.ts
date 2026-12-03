@@ -323,14 +323,17 @@ export namespace SessionPrompt {
 
       let lastUser: MessageV2.User | undefined;
       let lastAssistant: MessageV2.Assistant | undefined;
+      let lastAssistantIsNewer = false;
       let lastFinished: MessageV2.Assistant | undefined;
       let tasks: (MessageV2.CompactionPart | MessageV2.SubtaskPart)[] = [];
       for (let i = msgs.length - 1; i >= 0; i--) {
         const msg = msgs[i];
         if (!lastUser && msg.info.role === 'user')
           lastUser = msg.info as MessageV2.User;
-        if (!lastAssistant && msg.info.role === 'assistant')
-          lastAssistant = msg.info as MessageV2.Assistant;
+        if (!lastAssistant && msg.info.role === 'assistant') {
+          lastAssistant = msg.info;
+          lastAssistantIsNewer = !lastUser;
+        }
         if (!lastFinished && msg.info.role === 'assistant' && msg.info.finish)
           lastFinished = msg.info as MessageV2.Assistant;
         if (lastUser && lastFinished) break;
@@ -359,7 +362,7 @@ export namespace SessionPrompt {
       const finishedTurn =
         !!lastAssistant?.finish &&
         lastAssistant.finish !== 'tool-calls' &&
-        lastUser.id < lastAssistant.id;
+        lastAssistantIsNewer;
       const toolCallsMade = toolCallsPending(
         lastAssistant?.finish,
         lastAssistantParts ?? []
@@ -516,7 +519,13 @@ export namespace SessionPrompt {
       if (task?.type === 'subtask') {
         const taskTool = await TaskTool.init();
         const assistantMessage = (await Session.updateMessage({
-          id: Identifier.ascending('message'),
+          id: Identifier.occurrence(
+            'message',
+            sessionID,
+            'assistant',
+            lastUser.id,
+            'subtask'
+          ),
           role: 'assistant',
           parentID: lastUser.id,
           sessionID,
@@ -539,7 +548,12 @@ export namespace SessionPrompt {
           },
         })) as MessageV2.Assistant;
         let part = (await Session.updatePart({
-          id: Identifier.ascending('part'),
+          id: Identifier.occurrence(
+            'part',
+            assistantMessage.id,
+            'subtask',
+            task.id
+          ),
           messageID: assistantMessage.id,
           sessionID: assistantMessage.sessionID,
           type: 'tool',
@@ -814,7 +828,12 @@ export namespace SessionPrompt {
       });
       const processor = SessionProcessor.create({
         assistantMessage: (await Session.updateMessage({
-          id: Identifier.ascending('message'),
+          id: Identifier.occurrence(
+            'message',
+            sessionID,
+            'assistant',
+            lastUser.id
+          ),
           parentID: lastUser.id,
           role: 'assistant',
           mode: agent.name,
@@ -1177,7 +1196,7 @@ export namespace SessionPrompt {
     const agent = await Agent.get(input.agent);
     const model = await resolveModel({ agent, model: undefined });
     const userMsg: MessageV2.User = {
-      id: Identifier.ascending('message'),
+      id: Identifier.occurrence('message', input.sessionID, 'user', 'shell'),
       sessionID: input.sessionID,
       time: {
         created: Date.now(),
@@ -1192,7 +1211,7 @@ export namespace SessionPrompt {
     await Session.updateMessage(userMsg);
     const userPart: MessageV2.Part = {
       type: 'text',
-      id: Identifier.ascending('part'),
+      id: Identifier.address('part', userMsg.id, 'text', 'shell'),
       messageID: userMsg.id,
       sessionID: input.sessionID,
       text: 'The following tool was executed by the user',
@@ -1201,7 +1220,13 @@ export namespace SessionPrompt {
     await Session.updatePart(userPart);
 
     const msg: MessageV2.Assistant = {
-      id: Identifier.ascending('message'),
+      id: Identifier.address(
+        'message',
+        input.sessionID,
+        'assistant',
+        userMsg.id,
+        'shell'
+      ),
       sessionID: input.sessionID,
       parentID: userMsg.id,
       mode: input.agent,
@@ -1226,7 +1251,7 @@ export namespace SessionPrompt {
     await Session.updateMessage(msg);
     const part: MessageV2.Part = {
       type: 'tool',
-      id: Identifier.ascending('part'),
+      id: Identifier.address('part', msg.id, 'tool', 'shell'),
       messageID: msg.id,
       sessionID: input.sessionID,
       tool: 'bash',
