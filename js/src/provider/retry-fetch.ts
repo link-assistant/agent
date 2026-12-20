@@ -1,5 +1,5 @@
 import { Log } from '../util/log';
-import { config } from '../config/config';
+import { config, isVerbose } from '../config/config';
 import { isUnreachableNetworkError } from '../util/network-error';
 
 /**
@@ -316,6 +316,34 @@ export namespace RetryFetch {
     return false;
   }
 
+  // Bun also accepts streams and async iterators as fetch bodies. Only
+  // reuse init bodies that fetch can serialize independently on each call.
+  function reusableBody(body: RequestInit['body']): boolean {
+    return (
+      body == null ||
+      typeof body === 'string' ||
+      body instanceof Blob ||
+      body instanceof FormData ||
+      body instanceof URLSearchParams ||
+      body instanceof ArrayBuffer ||
+      ArrayBuffer.isView(body)
+    );
+  }
+
+  // Request.body is a ReadableStream even for a string. In Bun, a clone
+  // backed by buffered bytes can supply a chunk synchronously. A tee of a
+  // streaming upload cannot. Probe one chunk on a disposable branch and
+  // cancel it immediately, without buffering the upload or waiting for it.
+  function hasBufferedBody(request: Request): boolean {
+    const reader = request.clone().body?.getReader();
+    if (!reader) return true;
+    const read = reader.read();
+    const buffered = Bun.peek.status(read) === 'fulfilled';
+    read.catch(() => {});
+    reader.cancel().catch(() => {});
+    return buffered;
+  }
+
   export type RetryFetchOptions = {
     /**
      * Original fetch function to wrap. Defaults to global fetch.
@@ -357,15 +385,48 @@ export namespace RetryFetch {
       const maxRetryTimeout = config.retryTimeout * 1000;
       const maxBackoffDelay = config.maxRetryDelay * 1000;
 
+      // Keep the source untouched. Prepare the next request before sleeping
+      // or dropping a response so a clone failure preserves the real failure.
+      let current = input;
+      function prepareAttempt(): boolean {
+        if (!reusableBody(init?.body)) return false;
+        if (!(input instanceof Request)) return true;
+        try {
+          if (init?.body != null) {
+            current = new Request(input, { body: init.body });
+          } else {
+            if (attempt === 0 && !hasBufferedBody(input)) return false;
+            current = input.clone();
+          }
+          return true;
+        } catch {
+          // A locked, disturbed or otherwise unclonable input is single-use.
+          return false;
+        }
+      }
+
+      const replayable = prepareAttempt();
       while (true) {
         attempt++;
         let response: Response;
 
         try {
-          response = await baseFetch(input, init);
+          if (isVerbose()) {
+            log.debug('dispatching fetch', {
+              attempt,
+              inputType:
+                current instanceof Request
+                  ? 'Request'
+                  : typeof current === 'string'
+                    ? 'string'
+                    : 'URL',
+              bodyUsed: current instanceof Request ? current.bodyUsed : null,
+            });
+          }
+          response = await baseFetch(current, init);
         } catch (error) {
           // Check if it's a retryable network error
-          if (isRetryableError(error)) {
+          if (replayable && isRetryableError(error)) {
             const elapsed = Date.now() - startTime;
             if (elapsed >= maxRetryTimeout) {
               log.warn(() => ({
@@ -378,6 +439,8 @@ export namespace RetryFetch {
               }));
               throw error;
             }
+
+            if (!prepareAttempt()) throw error;
 
             // Use exponential backoff for network errors
             const delay = Math.min(
@@ -396,6 +459,8 @@ export namespace RetryFetch {
           }
           throw error;
         }
+
+        if (!replayable) return response;
 
         // Handle retryable server errors (500, 502, 503) with limited retries (#231)
         // Unlike rate limits (429) which retry indefinitely within timeout,
@@ -442,6 +507,8 @@ export namespace RetryFetch {
             }));
             return response;
           }
+
+          if (!prepareAttempt()) return response;
 
           // Use exponential backoff for server errors (no retry-after expected)
           const delay = addJitter(
@@ -525,6 +592,8 @@ export namespace RetryFetch {
           }));
           return response;
         }
+
+        if (!prepareAttempt()) return response;
 
         const remainingTimeout = maxRetryTimeout - elapsed;
 
