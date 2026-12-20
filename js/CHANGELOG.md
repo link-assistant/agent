@@ -1,5 +1,15 @@
 # @link-assistant/agent
 
+## 0.30.0
+
+### Minor Changes
+
+- 8569376: Publish the built-in tool catalogue and shared CLI options in Links Notation. Store sessions, messages, and parts as duplet links, with structure-addressed message and part IDs and support for cross-session references.
+
+### Patch Changes
+
+- 862b0d0: Replay buffered provider POST requests after socket errors, rate limits and transient server errors. Preserve the original failure for one-shot uploads.
+
 ## 0.29.0
 
 ### Minor Changes
