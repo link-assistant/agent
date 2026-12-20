@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [0.11.3] - 2026-12-20
+
+### Fixed
+
+- Require serde_json 1.0.157 for its JSON parsing fixes and update direct dependencies, including walkdir 3 for directory traversal.
+
 ## [0.11.2] - 2026-11-30
 
 ### Security
