@@ -1,0 +1,117 @@
+{
+  "openai/codex": {
+    "commit": "cfbdbdcc4a6308425c91e70d30fca332f1bdd530",
+    "files": [
+      {
+        "path": "codex-rs/exec/src/exec_events.rs",
+        "lines": 386,
+        "sha256": "fe827a5819ce12d85e28c65eb9f825d19962ae72b79bacd2948fd9abf5a68a5f"
+      },
+      {
+        "path": "codex-rs/exec/src/event_processor_with_jsonl_output.rs",
+        "lines": 905,
+        "sha256": "e2fef5ad45c581ac2a39d65f31dec68d6cd31aca3835326fac9d169ffaac3083"
+      },
+      {
+        "path": "codex-rs/protocol/src/user_input.rs",
+        "lines": 134,
+        "sha256": "377ab24e9180e5b57637539f1674b45e23e14a0c4bec8e7baed66681f2d43abc"
+      },
+      {
+        "path": "codex-rs/core/src/tools/handlers/shell_spec.rs",
+        "lines": 353,
+        "sha256": "b8892c08fa5aa78a8bfcc99c43fb35b9d33173d5ff79579f0593cbb97921df8e"
+      },
+      {
+        "path": "codex-rs/core/src/tools/handlers/plan_spec.rs",
+        "lines": 58,
+        "sha256": "ecbd36a78158967384269e1fb50f19991fd8f76c8d880cae536b5da105e0b197"
+      },
+      {
+        "path": "codex-rs/core/src/tools/registry.rs",
+        "lines": 1427,
+        "sha256": "935ed460e251fa831e640c60341ba2b0242fb6ae4026367ea22f47340359127a"
+      }
+    ]
+  },
+  "anomalyco/opencode": {
+    "commit": "7daf7e7199f6a716636d9d0b8df023229cc12de8",
+    "files": [
+      {
+        "path": "packages/cli/src/run/noninteractive.ts",
+        "lines": 807,
+        "sha256": "f1d99edbf861e816c946ed989429633bb048b997101750d4a4dd323e2307248a"
+      },
+      {
+        "path": "packages/cli/src/run/run.ts",
+        "lines": 244,
+        "sha256": "8783f412b9b6a5ef25d5b35c3237ae38506d5598acdffea6fc1b5407535e3852"
+      },
+      {
+        "path": "packages/core/src/session/prompt.ts",
+        "lines": 292,
+        "sha256": "d0bf7443269008866733ff8fb316e37479df72b344d62f60bcf8e604b4dc3d32"
+      },
+      {
+        "path": "packages/core/src/session/run-coordinator.ts",
+        "lines": 369,
+        "sha256": "29b96f39f42dcc44939c7d7cd4144ed6b82a3193d5ec661f694060cc431dc6c8"
+      },
+      {
+        "path": "packages/core/src/tool/plugin/opencode.ts",
+        "lines": 354,
+        "sha256": "20b7b98ce65a8f42745c313b03036d4226d64e0ff847324275d077d484d8e9f7"
+      },
+      {
+        "path": "packages/core/src/tool/plugin/patch.ts",
+        "lines": 361,
+        "sha256": "d1a595e902718165d0827366fe113fd524785c5b9b5382e736ad849e262332d6"
+      },
+      {
+        "path": "packages/core/src/tool/http-body.ts",
+        "lines": 30,
+        "sha256": "63720687468b9d0d83a64f74f00ab8060d535c29f2a056f500c346901f33f858"
+      }
+    ]
+  },
+  "earendil-works/pi": {
+    "commit": "58ac65df2476a35430267a9d0c77fb9f9cb9a5a4",
+    "files": [
+      {
+        "path": "packages/agent/src/agent-loop.ts",
+        "lines": 952,
+        "sha256": "62480ec03f459676bb05a3536daafb7a66c162d963ad1115824d80c472004379"
+      },
+      {
+        "path": "packages/agent/src/types.ts",
+        "lines": 558,
+        "sha256": "b6879c4489826b9fa2f00692e2f97f1572beaacd02d84a29b3f777782dc9a977"
+      },
+      {
+        "path": "packages/coding-agent/src/modes/rpc/rpc-types.ts",
+        "lines": 303,
+        "sha256": "be06a1d53916e03e9274cce9e4833692b235494e4047f1f7139d7f0147daae1a"
+      },
+      {
+        "path": "packages/coding-agent/src/core/tools/index.ts",
+        "lines": 224,
+        "sha256": "3c66ea1e03530fb85436ee639f35add8bf72718ac6e76b738a1f41be58a2b472"
+      },
+      {
+        "path": "packages/coding-agent/src/core/tools/edit.ts",
+        "lines": 232,
+        "sha256": "9a03fdffd2b7d1fa9ff32e488fdde132f215ef1f9763beec9cd9b1f7d3d664d0"
+      },
+      {
+        "path": "packages/coding-agent/src/core/tools/bash.ts",
+        "lines": 512,
+        "sha256": "fc338aa05cf4081f7fbf8fd42e168a993d560726e2b1633a59d8461b7be98593"
+      },
+      {
+        "path": "packages/coding-agent/src/core/system-prompt.ts",
+        "lines": 249,
+        "sha256": "c0534596b80c9495ea430b908c7e90b5bbad644dcee5b6f4afc70da74974875d"
+      }
+    ]
+  }
+}
