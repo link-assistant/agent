@@ -674,7 +674,7 @@ The agent will automatically use the Playwright MCP tools when browser automatio
 **Learn More:**
 
 - [Playwright MCP GitHub Repository](https://github.com/microsoft/playwright-mcp)
-- [Using Playwright MCP with Claude Code](https://til.simonwillison.net/claude-code/playwright-mcp-claude-code)
+- [Using Playwright MCP with Claude Code](https://web.archive.org/web/20261012171652/https://til.simonwillison.net/claude-code/playwright-mcp-claude-code)
 - [Playwright MCP Case Study](../docs/case-studies/playwright-mcp-support/case-study.md)
 
 ### Managing MCP Servers
