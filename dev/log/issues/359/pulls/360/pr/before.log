@@ -1,0 +1,54 @@
+bun test v1.5.0 (9749a871a)
+
+tests/runner-recovery.js:
+(pass) replay Rust run 52954800489 including its dependent status failure [1.39ms]
+(pass) replay the JS PR failure after the log-only push [0.14ms]
+103 |         ? ['workflow_dispatch']
+104 |         : ['pull_request', 'push', 'workflow_dispatch'];
+105 |     for (const event of events) {
+106 |       const pr = event === 'pull_request';
+107 |       const first = pr ? 'macos-15-intel' : 'macos-15';
+108 |       expect(runner(event, 1, 'user')).toBe(first);
+                                             ^
+error: expect(received).toBe(expected)
+
+Expected: "macos-15-intel"
+Received: "macos-15"
+
+      at <anonymous> (/tmp/gh-issue-solver-1798721236525/js/tests/runner-recovery.js:108:40)
+(fail) js preserves platform checks and switches macOS pools on recovery [8.35ms]
+103 |         ? ['workflow_dispatch']
+104 |         : ['pull_request', 'push', 'workflow_dispatch'];
+105 |     for (const event of events) {
+106 |       const pr = event === 'pull_request';
+107 |       const first = pr ? 'macos-15-intel' : 'macos-15';
+108 |       expect(runner(event, 1, 'user')).toBe(first);
+                                             ^
+error: expect(received).toBe(expected)
+
+Expected: "macos-15-intel"
+Received: "macos-15"
+
+      at <anonymous> (/tmp/gh-issue-solver-1798721236525/js/tests/runner-recovery.js:108:40)
+(fail) rust preserves platform checks and switches macOS pools on recovery [0.65ms]
+107 |       const first = pr ? 'macos-15-intel' : 'macos-15';
+108 |       expect(runner(event, 1, 'user')).toBe(first);
+109 |       expect(runner(event, 2, 'user')).toBe(first);
+110 |       expect(runner(event, 1)).toBe(first);
+111 |       expect(runner(event, 2)).toBe(pr ? 'macos-15' : 'macos-15-intel');
+112 |       expect(runner(event, 3)).toBe('macos-26-intel');
+                                     ^
+error: expect(received).toBe(expected)
+
+Expected: "macos-26-intel"
+Received: "macos-15-intel"
+
+      at <anonymous> (/tmp/gh-issue-solver-1798721236525/js/tests/runner-recovery.js:112:32)
+(fail) integration-tests preserves platform checks and switches macOS pools on recovery [0.46ms]
+(pass) no replay for a stale, exhausted, ambiguous or incomplete run [1.76ms]
+(pass) trusted recovery covers every other workflow and never checks out PR code [0.39ms]
+
+ 4 pass
+ 3 fail
+ 37 expect() calls
+Ran 7 tests across 1 file. [24.00ms]
