@@ -1,3 +1,4 @@
+import { StringDecoder } from 'node:string_decoder';
 /**
  * Input queue for managing continuous stdin input.
  * Supports queuing of multiple messages and auto-merging of rapidly arriving lines.
@@ -5,6 +6,7 @@
 export class InputQueue {
   constructor(options = {}) {
     this.queue = [];
+    this.retain = options.retain !== false;
     this.inputFormat = options.inputFormat || 'text';
     this.autoMerge = options.autoMerge !== false; // enabled by default
     this.mergeDelayMs = options.mergeDelayMs || 50; // delay to wait for more lines
@@ -122,11 +124,7 @@ export class InputQueue {
     this.pendingLines = [];
     this.mergeTimer = null;
 
-    const parsed = this.parseInput(mergedText);
-    if (parsed) {
-      this.queue.push(parsed);
-      this.notifyMessage(parsed);
-    }
+    this.queueLine(mergedText);
   }
 
   /**
@@ -185,7 +183,7 @@ export class InputQueue {
     try {
       const parsed = this.parseInput(line);
       if (parsed) {
-        this.queue.push(parsed);
+        if (this.retain) this.queue.push(parsed);
         this.notifyMessage(parsed);
       }
     } catch (error) {
@@ -365,9 +363,10 @@ export function parseStreamJsonInput(input) {
  * @param {object} options - Options for the reader
  * @returns {object} - Reader with queue and control methods
  */
-// Note: This function is prepared for future continuous input mode
 export function createContinuousStdinReader(options = {}) {
   const inputQueue = new InputQueue(options);
+  const stream = options.stream ?? process.stdin;
+  const decoder = new StringDecoder('utf8');
   let isRunning = true;
   let lineBuffer = '';
 
@@ -376,7 +375,7 @@ export function createContinuousStdinReader(options = {}) {
       return;
     }
 
-    lineBuffer += chunk.toString();
+    lineBuffer += typeof chunk === 'string' ? chunk : decoder.write(chunk);
     const lines = lineBuffer.split('\n');
 
     // Keep the last incomplete line in buffer
@@ -391,30 +390,33 @@ export function createContinuousStdinReader(options = {}) {
   };
 
   const handleEnd = () => {
-    // Process any remaining data in buffer
+    lineBuffer += decoder.end();
     if (lineBuffer.trim()) {
       inputQueue.addLine(lineBuffer);
     }
+    lineBuffer = '';
     inputQueue.flush();
     isRunning = false;
+    options.onEnd?.();
   };
 
-  const handleError = () => {
-    isRunning = false;
+  const handleError = (error) => {
+    inputQueue.notifyError(error, '');
+    handleEnd();
   };
 
-  process.stdin.on('data', handleData);
-  process.stdin.on('end', handleEnd);
-  process.stdin.on('error', handleError);
+  stream.on('data', handleData);
+  stream.on('end', handleEnd);
+  stream.on('error', handleError);
 
   return {
     queue: inputQueue,
     stop: () => {
       isRunning = false;
       inputQueue.flush();
-      process.stdin.removeListener('data', handleData);
-      process.stdin.removeListener('end', handleEnd);
-      process.stdin.removeListener('error', handleError);
+      stream.removeListener('data', handleData);
+      stream.removeListener('end', handleEnd);
+      stream.removeListener('error', handleError);
     },
     isRunning: () => isRunning,
   };

@@ -436,6 +436,7 @@ export async function runContinuousServerMode(
 
     // Create continuous stdin reader
     stdinReader = createContinuousStdinReader({
+      retain: false,
       interactive: inputFormat === 'stream-json' ? false : isInteractive,
       autoMerge,
       inputFormat,
@@ -669,6 +670,7 @@ export async function runContinuousDirectMode(
 
     // Create continuous stdin reader
     stdinReader = createContinuousStdinReader({
+      retain: false,
       interactive: inputFormat === 'stream-json' ? false : isInteractive,
       autoMerge,
       inputFormat,

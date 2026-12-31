@@ -206,6 +206,7 @@ function readStdinWithTimeout(timeout = null) {
       }, timeout);
     }
 
+    process.stdin.setEncoding('utf8');
     process.stdin.on('data', onData);
     process.stdin.on('end', onEnd);
     process.stdin.on('error', onError);
