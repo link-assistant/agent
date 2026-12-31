@@ -32,8 +32,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-codeql-${{ matrix.language }}
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-codeql-${{ matrix.language }}
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     permissions:
       actions: read
       contents: read
@@ -60,15 +60,20 @@ jobs:
 
       - name: Analyze
         uses: github/codeql-action/analyze@v4
+        with:
+          output: codeql-results
+
+      - name: Require complete CodeQL results and report findings
+        run: node scripts/check-codeql-results.mjs codeql-results
 
   dependency-review:
     name: Dependency Review
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-dependency-review
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-dependency-review
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     permissions:
       contents: read
       pull-requests: write
@@ -77,41 +82,18 @@ jobs:
         with:
           persist-credentials: false
 
-      # actions/dependency-review-action fails the job outright with
-      # "Dependency review is not supported on this repository" when the
-      # dependency graph is disabled, which turns every pull request red for a
-      # repository-settings reason rather than a dependency problem - exactly
-      # the kind of false positive issue #301 is about. Probe the API first and
-      # downgrade only that case to a warning; a real advisory still fails.
       - name: Check whether the dependency graph is available
         id: graph
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          code=$(curl -sS -o /dev/null -w '%{http_code}' \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/dependency-graph/compare/$BASE_SHA...$HEAD_SHA")
-
-          case "$code" in
-            200)
-              echo 'available=true' >> "$GITHUB_OUTPUT"
-              ;;
-            403 | 404)
-              echo 'available=false' >> "$GITHUB_OUTPUT"
-              echo "::warning::Dependency review skipped: the dependency graph is not enabled for $GITHUB_REPOSITORY (dependency-graph API returned $code). Enable it under Settings -> Code security -> Dependency graph; npm audit and cargo audit still run."
-              ;;
-            *)
-              echo "::error::Unexpected HTTP $code from the dependency-graph API"
-              exit 1
-              ;;
-          esac
+          DEPENDENCY_GRAPH_DEBUG: ${{ vars.DEPENDENCY_GRAPH_DEBUG || '0' }}
+          GITHUB_BEFORE_SHA: ${{ github.event.before }}
+        run: node scripts/check-dependency-graph.mjs
 
       - name: Review dependency changes
-        if: steps.graph.outputs.available == 'true'
+        if: github.event_name == 'pull_request' && steps.graph.outputs.available == 'true'
         uses: actions/dependency-review-action@v5
         with:
           fail-on-severity: high
@@ -122,8 +104,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-npm-audit
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-npm-audit
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -144,8 +126,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-cargo-audit
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-cargo-audit
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -157,7 +139,7 @@ jobs:
 
       - name: Audit committed Cargo.lock
         working-directory: rust
-        run: cargo audit --file Cargo.lock
+        run: cargo audit --file Cargo.lock --deny warnings
 
   # GitHub reports a job killed by timeout-minutes as cancelled, which leaves
   # the run grey instead of red. This gate fails the run on any unsuccessful
@@ -167,8 +149,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-pipeline-status
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-pipeline-status
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     if: always()
     needs:
       - codeql
@@ -182,6 +164,8 @@ jobs:
 
       - name: Fail the run when a required job was cancelled or failed
         env:
+          PR_ACTION: ${{ github.event.action }}
+          STATUS_POLICY: security
           NEEDS_JSON: ${{ toJSON(needs) }}
           RUN_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           HEAD_REF: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}

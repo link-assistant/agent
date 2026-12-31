@@ -4,28 +4,17 @@ on:
   push:
     branches:
       - main
-    paths:
-      - '.prettierrc'
-      - '.prettierignore'
-      - '.secretlintrc.json'
-      - '.husky/**'
-      - 'scripts/check-pipeline-status.sh'
-      - 'scripts/job-cancel-policy.mjs'
-      - 'js/**'
-      - 'scripts/**'
-      - '.github/workflows/js.yml'
-      - 'experiments/issue-322/**'
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [synchronize, ready_for_review]
     paths:
       - '.prettierrc'
       - '.prettierignore'
       - '.secretlintrc.json'
       - '.husky/**'
-      - 'scripts/check-pipeline-status.sh'
-      - 'scripts/job-cancel-policy.mjs'
       - 'js/**'
       - 'scripts/**'
+      - '.github/workflows/security.yml'
+      - '.github/workflows/workflows.yml'
       - '.github/workflows/js.yml'
       - 'experiments/issue-322/**'
   workflow_dispatch:
@@ -36,6 +25,7 @@ on:
         type: choice
         default: 'instant'
         options:
+          - checks
           - instant
           - changeset-pr
       bump_type:
@@ -68,9 +58,8 @@ env:
 # (principle 10 of the CI/CD best practices, and the shape both pipeline
 # templates use):
 #
-#   * read-only checks share `check-<workflow>-<ref>-<job>` and cancel in
-#     progress on every branch, so a force-push stops only the stale
-#     copy of that one job instead of queueing the entire workflow;
+#   * only superseded commit checks share a group. Ready, dispatch and
+#     main runs have distinct groups so they can finish independently;
 #   * jobs that push to main or publish share the repository-wide
 #     `main-writer-...` group and never cancel in progress, so a release is
 #     never interrupted between the version bump and the publish, and the JS
@@ -81,9 +70,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-detect-changes
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-detect-changes
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
+    permissions:
+      contents: read
+      actions: read
     outputs:
+      compare-base: ${{ steps.changes.outputs.compare-base }}
       code-changed: ${{ steps.changes.outputs.code-changed }}
     steps:
       - uses: actions/checkout@v6
@@ -95,6 +88,7 @@ jobs:
           node-version: '26.x'
       - id: changes
         env:
+          GH_TOKEN: ${{ github.token }}
           GITHUB_BEFORE_SHA: ${{ github.event.before }}
         run: node scripts/detect-ci-changes.mjs js
 
@@ -105,8 +99,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-release-preflight
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-release-preflight
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     permissions:
       contents: read
       id-token: write
@@ -119,7 +113,7 @@ jobs:
           node-version: '26.x'
       - name: Verify the publishing credential before builds
         env:
-          PREFLIGHT_MODE: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'release' || 'report' }}
+          PREFLIGHT_MODE: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && inputs.release_mode != 'checks' && inputs.release_mode != 'changeset-pr' && 'release' || 'report' }}
         run: node scripts/release-preflight.mjs npm
 
   # Changeset check - only runs on PRs
@@ -128,8 +122,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-changeset-check
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-changeset-check
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v6
@@ -157,8 +151,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-lint
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-lint
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     needs: [changeset-check, release-preflight, detect-changes]
     if: ${{ !cancelled() && needs.detect-changes.outputs.code-changed == 'true' && needs.release-preflight.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.changeset-check.result == 'success') }}
     steps:
@@ -186,7 +180,7 @@ jobs:
         working-directory: js
 
       - name: Scan for committed secrets
-        run: npx --yes -p secretlint -p @secretlint/secretlint-rule-preset-recommend secretlint "**/*"
+        run: npx --yes -p secretlint@15.5.0 secretlint "**/*"
 
       - name: Run ESLint
         run: npm run lint
@@ -205,17 +199,26 @@ jobs:
   # separately in the integration and model workflows.
   test:
     name: Unit Tests (Bun on ${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    # Keep check names stable. PRs start on Intel because the workflow_run
+    # listener cannot recover a PR until the listener is installed on main.
+    # Main and dispatch start on ARM. Only automated retries change pools.
+    runs-on: >-
+      ${{ matrix.os == 'macos-15' &&
+          fromJSON(github.event_name == 'pull_request' &&
+            '{"1":"macos-15-intel","2":"macos-15","3":"macos-26-intel"}' ||
+            '{"1":"macos-15","2":"macos-15-intel","3":"macos-26-intel"}')
+          [github.triggering_actor == 'github-actions[bot]' && github.run_attempt || '1']
+          || matrix.os }}
     timeout-minutes: 20
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-test-${{ matrix.os }}
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-test-${{ matrix.os }}
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     needs: [changeset-check, lint]
     if: ${{ !cancelled() && needs.lint.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.changeset-check.result == 'success') }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
+        os: ${{ fromJSON(github.event.pull_request.draft && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-15","windows-2025"]') }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -248,12 +251,12 @@ jobs:
         working-directory: js
 
       - name: Verify session messages survive a slow provider
-        if: matrix.os == 'ubuntu-24.04'
+        if: matrix.os == 'ubuntu-24.04' && !github.event.pull_request.draft
         run: bun test ./tests/integration/session-message-timeout.ts
         working-directory: js
 
       - name: Verify packed bash tool with both tree-sitter runtimes
-        if: matrix.os == 'ubuntu-24.04'
+        if: matrix.os == 'ubuntu-24.04' && !github.event.pull_request.draft
         run: bun experiments/issue-322/verify-bash-parser.mjs
 
   # Verbose HTTP logging integration test - verifies --verbose mode logs HTTP traffic
@@ -266,10 +269,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-verbose-integration
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-verbose-integration
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     needs: [changeset-check, lint]
-    if: ${{ !cancelled() && needs.lint.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.changeset-check.result == 'success') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.lint.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.changeset-check.result == 'success') }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -302,10 +305,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-package-install
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-package-install
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     needs: [changeset-check, lint]
-    if: ${{ !cancelled() && needs.lint.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.changeset-check.result == 'success') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.lint.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.changeset-check.result == 'success') }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -321,10 +324,14 @@ jobs:
         with:
           bun-version: latest
 
+      - name: Verify compressed npm package size
+        run: node scripts/check-npm-tarball-size.mjs
+
       - name: Pack package
         id: pack
         working-directory: js
         run: |
+          set -o pipefail
           TARBALL=$(bun pm pack --quiet | tail -1)
           echo "tarball=$TARBALL" >> "$GITHUB_OUTPUT"
 
@@ -399,6 +406,7 @@ jobs:
         id: check_changesets
         run: |
           # Count changeset files (excluding README.md and config.json)
+          set -o pipefail
           CHANGESET_COUNT=$(find js/.changeset -name "*.md" ! -name "README.md" | wc -l)
           echo "Found $CHANGESET_COUNT changeset file(s)"
           if [ "$CHANGESET_COUNT" -gt 0 ]; then
@@ -597,8 +605,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-pipeline-status
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-pipeline-status
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     if: always()
     needs:
       - detect-changes
@@ -618,6 +626,10 @@ jobs:
 
       - name: Fail the run when a required job was cancelled or failed
         env:
+          RELEASE_MODE: ${{ inputs.release_mode }}
+          DRAFT_CHECK: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+          PR_ACTION: ${{ github.event.action }}
+          STATUS_POLICY: js
           NEEDS_JSON: ${{ toJSON(needs) }}
           # A cancellation passes only when a newer commit superseded this
           # run and the job cancels in progress; refs/pull/<n>/head also

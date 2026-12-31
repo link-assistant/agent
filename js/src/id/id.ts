@@ -1,5 +1,5 @@
 import z from 'zod';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 
 export namespace Identifier {
   const prefixes = {
@@ -67,9 +67,8 @@ export namespace Identifier {
     const chars =
       '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
     let result = '';
-    const bytes = randomBytes(length);
     for (let i = 0; i < length; i++) {
-      result += chars[bytes[i] % 62];
+      result += chars[randomInt(chars.length)];
     }
     return result;
   }

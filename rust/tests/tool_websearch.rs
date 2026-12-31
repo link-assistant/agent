@@ -64,7 +64,7 @@ fn test_exa_parses_sse_and_plain_json() {
 fn test_websearch_description_has_current_year() {
     let description = WebSearchTool.description();
     assert!(!description.contains("{{year}}"));
-    assert!(description.contains(&chrono::Utc::now().format("%Y").to_string()));
+    assert!(description.contains(&time::OffsetDateTime::now_utc().year().to_string()));
 }
 
 /// Serves one response per connection: a JSON body for `/json`, an

@@ -37,7 +37,7 @@ unicode-normalization = "0.1"
 thiserror = "2.0.21"
 
 # Time handling
-chrono = { version = "0.4.45", features = ["serde"] }
+time = "0.3"
 
 # Logging
 tracing = "0.1.44"

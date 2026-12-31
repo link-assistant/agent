@@ -236,12 +236,13 @@ describe('check-pipeline-status.sh', () => {
         WORKFLOW_FILE: '',
         GITHUB_WORKFLOW_REF:
           'link-assistant/agent/.github/workflows/js.yml@refs/pull/7/merge',
+        PR_ACTION: 'synchronize',
         PIPELINE_STATUS_VERBOSE: '1',
       }
     );
 
     expect(output).toContain(
-      '[pipeline-status] test: cancel-in-progress=true -> true'
+      "[pipeline-status] test: cancel-in-progress=${{ github.event.action == 'synchronize' }} -> true"
     );
     expect(status).toBe(0);
   });
@@ -254,6 +255,15 @@ describe('check-pipeline-status.sh', () => {
 
     expect(status).toBe(1);
     expect(output).toContain('Cannot read the workflow file');
+  });
+
+  test('a skipped mandatory suite cannot report success', () => {
+    const { status, output } = run(
+      { test: { result: 'skipped' } },
+      { STATUS_POLICY: 'integration-tests' }
+    );
+    expect(status).toBe(1);
+    expect(output).toContain('Required jobs did not run: test');
   });
 
   test('refuses to run without NEEDS_JSON', () => {

@@ -1,0 +1,66 @@
+[
+  {
+    "conclusion": "failure",
+    "createdAt": "2026-12-31T17:08:28Z",
+    "databaseId": 53005554152,
+    "headSha": "5397d5098931bd158564a5a687c5b5efe9dc194e",
+    "status": "completed",
+    "workflowName": "JS CI/CD Pipeline"
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-31T17:08:27Z",
+    "databaseId": 53005554022,
+    "headSha": "5397d5098931bd158564a5a687c5b5efe9dc194e",
+    "status": "completed",
+    "workflowName": "Free Model Drift"
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-31T17:08:27Z",
+    "databaseId": 53005554004,
+    "headSha": "5397d5098931bd158564a5a687c5b5efe9dc194e",
+    "status": "completed",
+    "workflowName": "Workflows"
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-31T17:08:27Z",
+    "databaseId": 53005554032,
+    "headSha": "5397d5098931bd158564a5a687c5b5efe9dc194e",
+    "status": "completed",
+    "workflowName": "Model Catalogue"
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-31T17:08:27Z",
+    "databaseId": 53005554074,
+    "headSha": "5397d5098931bd158564a5a687c5b5efe9dc194e",
+    "status": "completed",
+    "workflowName": "Dependency Freshness"
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-31T17:08:27Z",
+    "databaseId": 53005554081,
+    "headSha": "5397d5098931bd158564a5a687c5b5efe9dc194e",
+    "status": "completed",
+    "workflowName": "Broken Link Checker"
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-31T17:08:27Z",
+    "databaseId": 53005554018,
+    "headSha": "5397d5098931bd158564a5a687c5b5efe9dc194e",
+    "status": "completed",
+    "workflowName": "Rust CI/CD Pipeline"
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-31T17:08:27Z",
+    "databaseId": 53005554023,
+    "headSha": "5397d5098931bd158564a5a687c5b5efe9dc194e",
+    "status": "completed",
+    "workflowName": "Security"
+  }
+]

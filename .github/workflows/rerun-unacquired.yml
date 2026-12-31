@@ -1,0 +1,85 @@
+name: Rerun unacquired jobs
+
+# When GitHub cannot provide a hosted runner (usually macOS arm64 under
+# capacity constraints) it gives up on the job with "The job was not acquired
+# by Runner of type hosted even after multiple attempts". No code ran, yet the
+# run is red and a push to main releases nothing. This reruns such runs, at
+# most twice, and only when no job that ran steps failed.
+on:
+  # Runs the default branch's code, reads only numeric run IDs from the event,
+  # and never checks out the commit of the run it inspects.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows:
+      - Dependency Freshness
+      - Integration Tests
+      - JS CI/CD Pipeline
+      - Broken Link Checker
+      - Model Catalogue
+      - Free Model Drift
+      - Model Tests
+      - Rust CI/CD Pipeline
+      - Security
+      - Workflows
+    types: [completed]
+
+permissions:
+  contents: read
+
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
+jobs:
+  rerun:
+    name: Rerun jobs that never got a runner
+    # Attempts 1 and 2 may be rerun; the script repeats these checks.
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: rerun-unacquired-${{ github.event.workflow_run.id }}
+      cancel-in-progress: false
+    permissions:
+      actions: write
+      contents: read
+      checks: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26.x'
+          package-manager-cache: false
+
+      - name: Rerun the run when only runner acquisition failed
+        env:
+          PIPELINE_STATUS_VERBOSE: ${{ vars.PIPELINE_STATUS_VERBOSE || '0' }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/rerun-unacquired.mjs
+
+  pipeline-status:
+    name: Pipeline Status
+    needs: [rerun]
+    if: always() && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: check-recovery-${{ github.run_id }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Fail the run when a required job was cancelled or failed
+        env:
+          STATUS_POLICY: rerun-unacquired
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: bash scripts/check-pipeline-status.sh

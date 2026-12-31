@@ -2,20 +2,21 @@
 // Permalink: https://github.com/sst/opencode/blob/main/packages/opencode/src/session/index.ts
 // Permalink: https://github.com/sst/opencode/blob/main/packages/opencode/src/provider/provider.ts
 
+import { randomBytes, randomInt } from 'node:crypto';
 import { ToolRegistry } from '../tool/registry.ts';
 import { outputError } from '../cli/output.ts';
 
 export class Agent {
   constructor() {
     // Generate IDs in the same format as opencode
-    const randomId = Math.random().toString(36).substring(2, 15);
+    const randomId = randomBytes(8).toString('hex');
     this.sessionID = `ses_${Date.now().toString(36)}${randomId}`;
     this.messageID = `msg_${Date.now().toString(36)}${randomId}`;
     this.partCounter = 0;
   }
 
   generatePartId() {
-    return `prt_${Date.now().toString(36)}${Math.random().toString(36).substring(2, 15)}`;
+    return `prt_${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
   }
 
   async process(request) {
@@ -23,7 +24,7 @@ export class Agent {
     const sessionID = this.sessionID;
 
     // Generate snapshot hash (mock)
-    const snapshot = Math.random().toString(16).substring(2, 42);
+    const snapshot = randomBytes(20).toString('hex');
 
     // Emit step_start like opencode
     this.emitEvent('step_start', {
@@ -46,7 +47,7 @@ export class Agent {
         if (toolFn) {
           try {
             const startTime = Date.now();
-            const callID = `call_${Math.floor(Math.random() * 100000000)}`;
+            const callID = `call_${randomInt(100000000)}`;
 
             // Create OpenCode-compatible context
             const ctx = {
@@ -95,7 +96,7 @@ export class Agent {
             });
           } catch (error) {
             const errorTime = Date.now();
-            const callID = `call_${Math.floor(Math.random() * 100000000)}`;
+            const callID = `call_${randomInt(100000000)}`;
 
             // Log full error to stderr in flattened JSON format
             outputError({

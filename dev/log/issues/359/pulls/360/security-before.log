@@ -1,0 +1,24 @@
+bun test v1.5.0 (9749a871a)
+
+tests/ci-security-359.js:
+ 6 | import { Identifier } from '../src/id/id.ts';
+ 7 |
+ 8 | test('CodeQL regressions in ID generators, the spawn experiment and the badge check', () => {
+ 9 |   const read = file => readFileSync(new URL('../../'+file,import.meta.url),'utf8');
+10 |   expect(Identifier.ascending('session')).toMatch(/^ses_[0-9a-f]{12}[a-zA-Z0-9]{14}$/);
+11 |   expect(read('js/src/id/id.ts')).not.toContain('% 62');
+                                           ^
+error: expect(received).not.toContain(expected)
+
+Expected to not contain: "% 62"
+Received: "import z from 'zod';\nimport { createHash, randomBytes, randomUUID } from 'node:crypto';\n\nexport namespace Identifier {\n  const prefixes = {\n    session: 'ses',\n    message: 'msg',\n    permission: 'per',\n    user: 'usr',\n    part: 'prt',\n  } as const;\n\n  export function schema(prefix: keyof typeof prefixes) {\n    return z.string().startsWith(prefixes[prefix]);\n  }\n\n  export function address(\n    prefix: 'message' | 'part',\n    parent: string,\n    ...structure: string[]\n  ) {\n    const hash = createHash('sha256')\n      .update(JSON.stringify(['agent.record.v1', prefix, parent, ...structure]))\n      .digest('hex');\n    return `${prefixes[prefix]}_${hash}`;\n  }\n\n  // Distinguish repeated occurrences that have the same immutable structure.\n  export function occurrence(\n    prefix: 'message' | 'part',\n    parent: string,\n    ...structure: string[]\n  ) {\n    return address(prefix, parent, ...structure, randomUUID());\n  }\n\n  const LENGTH = 26;\n\n  // State for monotonic ID generation\n  let lastTimestamp = 0;\n  let counter = 0;\n\n  export function ascending(prefix: keyof typeof prefixes, given?: string) {\n    return generateID(prefix, false, given);\n  }\n\n  export function descending(prefix: keyof typeof prefixes, given?: string) {\n    return generateID(prefix, true, given);\n  }\n\n  function generateID(\n    prefix: keyof typeof prefixes,\n    descending: boolean,\n    given?: string\n  ): string {\n    if (!given) {\n      return create(prefix, descending);\n    }\n\n    if (!given.startsWith(prefixes[prefix])) {\n      throw new Error(`ID ${given} does not start with ${prefixes[prefix]}`);\n    }\n    return given;\n  }\n\n  function randomBase62(length: number): string {\n    const chars =\n      '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';\n    let result = '';\n    const bytes = randomBytes(length);\n    for (let i = 0; i < length; i++) {\n      result += chars[bytes[i] % 62];\n    }\n    return result;\n  }\n\n  export function create(\n    prefix: keyof typeof prefixes,\n    descending: boolean,\n    timestamp?: number\n  ): string {\n    const currentTimestamp = timestamp ?? Date.now();\n\n    if (currentTimestamp !== lastTimestamp) {\n      lastTimestamp = currentTimestamp;\n      counter = 0;\n    }\n    counter++;\n\n    let now = BigInt(currentTimestamp) * BigInt(0x1000) + BigInt(counter);\n\n    now = descending ? ~now : now;\n\n    const timeBytes = Buffer.alloc(6);\n    for (let i = 0; i < 6; i++) {\n      timeBytes[i] = Number((now >> BigInt(40 - 8 * i)) & BigInt(0xff));\n    }\n\n    return (\n      prefixes[prefix] +\n      '_' +\n      timeBytes.toString('hex') +\n      randomBase62(LENGTH - 12)\n    );\n  }\n}\n"
+
+      at <anonymous> (/tmp/gh-issue-solver-1798721236525/js/tests/ci-security-359.js:11:39)
+(fail) CodeQL regressions in ID generators, the spawn experiment and the badge check [0.66ms]
+error: Cannot find module '../../scripts/check-codeql-results.mjs' from '/tmp/gh-issue-solver-1798721236525/js/tests/ci-security-359.js'
+(fail) successful CodeQL execution alone cannot pass missing, malformed or non-clean SARIF [0.37ms]
+
+ 0 pass
+ 2 fail
+ 2 expect() calls
+Ran 2 tests across 1 file. [25.00ms]

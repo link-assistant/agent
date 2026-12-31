@@ -33,7 +33,10 @@ Usage:
 fn description_with_year() -> &'static str {
     static DESCRIPTION_WITH_YEAR: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     DESCRIPTION_WITH_YEAR.get_or_init(|| {
-        DESCRIPTION.replace("{{year}}", &chrono::Utc::now().format("%Y").to_string())
+        DESCRIPTION.replace(
+            "{{year}}",
+            &time::OffsetDateTime::now_utc().year().to_string(),
+        )
     })
 }
 

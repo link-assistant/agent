@@ -1,0 +1,369 @@
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {
+    "@isaacs/nonrecursive-glob-match": {
+      "name": "@isaacs/nonrecursive-glob-match",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1255222,
+          "name": "@isaacs/nonrecursive-glob-match",
+          "dependency": "@isaacs/nonrecursive-glob-match",
+          "title": "minimatch: DFA cache eviction bypass causes excessive memory retention in minimatch with fixed patterns",
+          "url": "https://github.com/advisories/GHSA-69rp-mmxg-f33g",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-770"
+          ],
+          "cvss": {
+            "score": 5.9,
+            "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H"
+          },
+          "range": ">=1.0.1 <=1.1.10"
+        }
+      ],
+      "effects": [],
+      "range": "1.0.1 - 1.1.10",
+      "nodes": [
+        "node_modules/@isaacs/nonrecursive-glob-match"
+      ],
+      "fixAvailable": true
+    },
+    "@peggyjs/from-mem": {
+      "name": "@peggyjs/from-mem",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "semver"
+      ],
+      "effects": [
+        "peggy"
+      ],
+      "range": "<=3.1.3",
+      "nodes": [
+        "node_modules/@peggyjs/from-mem"
+      ],
+      "fixAvailable": {
+        "name": "command-stream",
+        "version": "2.4.0",
+        "isSemVerMajor": true
+      }
+    },
+    "command-stream": {
+      "name": "command-stream",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "meta-language"
+      ],
+      "effects": [],
+      "range": ">=2.5.0",
+      "nodes": [
+        "node_modules/command-stream"
+      ],
+      "fixAvailable": {
+        "name": "command-stream",
+        "version": "2.4.0",
+        "isSemVerMajor": true
+      }
+    },
+    "glob": {
+      "name": "glob",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        {
+          "source": 1255204,
+          "name": "glob",
+          "dependency": "glob",
+          "title": "Glob: Absolute `ignore` pattern silently bypassed when the `root` path contains a literal backslash on POSIX",
+          "url": "https://github.com/advisories/GHSA-c2rc-mfgr-7g6v",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-20",
+            "CWE-693"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": ">=15.0.0 <15.0.3"
+        },
+        {
+          "source": 1255208,
+          "name": "glob",
+          "dependency": "glob",
+          "title": "Glob: Incomplete fix for CVE-2026-144291 still drops absolute ignore in bundled build when root has braces and windowsPathsNoEscape is set",
+          "url": "https://github.com/advisories/GHSA-hp5p-9wvv-f553",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-20",
+            "CWE-693"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": ">=15.0.0 <15.0.1"
+        },
+        {
+          "source": 1255212,
+          "name": "glob",
+          "dependency": "glob",
+          "title": "Glob: includeChildMatches:false ignore pattern built from unescaped directory name leaks children and suppresses siblings",
+          "url": "https://github.com/advisories/GHSA-ph72-6qx5-m2gq",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-707"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": ">=10.4.0 <=15.0.4"
+        },
+        {
+          "source": 1255221,
+          "name": "glob",
+          "dependency": "glob",
+          "title": "Glob: Bypass of childrenIgnored() in GlobWalker.#step() and Processor.processPatterns() for Literal Path Prefixes",
+          "url": "https://github.com/advisories/GHSA-w4g8-mp59-hhc3",
+          "severity": "low",
+          "cwe": [
+            "CWE-863"
+          ],
+          "cvss": {
+            "score": 3.7,
+            "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N"
+          },
+          "range": ">=9.2.0 <15.0.14"
+        }
+      ],
+      "effects": [],
+      "range": "9.2.0 - 15.0.13",
+      "nodes": [
+        "node_modules/glob"
+      ],
+      "fixAvailable": true
+    },
+    "hono": {
+      "name": "hono",
+      "severity": "low",
+      "isDirect": true,
+      "via": [
+        {
+          "source": 1254461,
+          "name": "hono",
+          "dependency": "hono",
+          "title": "Hono: AWS Lambda adapters put the `Host` header into the request URL without a check, leading to path confusion behind an Application Load Balancer",
+          "url": "https://github.com/advisories/GHSA-fchq-xxfc-3c5m",
+          "severity": "low",
+          "cwe": [
+            "CWE-20",
+            "CWE-1286"
+          ],
+          "cvss": {
+            "score": 3.7,
+            "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N"
+          },
+          "range": "<4.13.26"
+        }
+      ],
+      "effects": [],
+      "range": "<4.13.26",
+      "nodes": [
+        "node_modules/hono"
+      ],
+      "fixAvailable": true
+    },
+    "meta-language": {
+      "name": "meta-language",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "peggy"
+      ],
+      "effects": [
+        "command-stream"
+      ],
+      "range": "*",
+      "nodes": [
+        "node_modules/meta-language"
+      ],
+      "fixAvailable": {
+        "name": "command-stream",
+        "version": "2.4.0",
+        "isSemVerMajor": true
+      }
+    },
+    "minimatch": {
+      "name": "minimatch",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        {
+          "source": 1255162,
+          "name": "minimatch",
+          "dependency": "minimatch",
+          "title": "minimatch: Superlinear Compile-Time CPU DoS in mergeRows via Repeated #mergeKeys Recomputation",
+          "url": "https://github.com/advisories/GHSA-p9q2-3w37-w9wr",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-407"
+          ],
+          "cvss": {
+            "score": 5.9,
+            "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H"
+          },
+          "range": ">=11.0.0 <11.0.25"
+        },
+        {
+          "source": 1255206,
+          "name": "minimatch",
+          "dependency": "minimatch",
+          "title": "minimatch: Cache poisoning via `optionsKey()`: `JSON.stringify` maps `null`, `NaN`, and `±Infinity` to the same key for `maxGlobstarRecursion` and `braceExpandMax`",
+          "url": "https://github.com/advisories/GHSA-49wm-jrhm-7jr8",
+          "severity": "low",
+          "cwe": [
+            "CWE-1289"
+          ],
+          "cvss": {
+            "score": 3.7,
+            "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:N"
+          },
+          "range": ">=11.0.3 <=11.0.11"
+        },
+        {
+          "source": 1255207,
+          "name": "minimatch",
+          "dependency": "minimatch",
+          "title": "minimatch: Cache poisoning through `defaults()`: `optionsKey()`'s JSON key omits inherited options that `copyOptions()` passes to the matcher",
+          "url": "https://github.com/advisories/GHSA-2mvf-44v5-7m6v",
+          "severity": "low",
+          "cwe": [
+            "CWE-1321"
+          ],
+          "cvss": {
+            "score": 3.7,
+            "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:N"
+          },
+          "range": ">=11.0.6 <=11.0.10"
+        },
+        {
+          "source": 1255223,
+          "name": "minimatch",
+          "dependency": "minimatch",
+          "title": "minimatch: DFA cache eviction bypass causes excessive memory retention in minimatch with fixed patterns",
+          "url": "https://github.com/advisories/GHSA-69rp-mmxg-f33g",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-770"
+          ],
+          "cvss": {
+            "score": 5.9,
+            "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H"
+          },
+          "range": ">=11.0.0 <=11.0.22"
+        },
+        {
+          "source": 1255234,
+          "name": "minimatch",
+          "dependency": "minimatch",
+          "title": "minimatch cache weight ignores optimizationLevel:2 row expansion, retaining about 50 MB per 144-byte pattern and exhausting the Node.js heap",
+          "url": "https://github.com/advisories/GHSA-x3pc-7mcg-p4r2",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-400",
+            "CWE-770"
+          ],
+          "cvss": {
+            "score": 5.9,
+            "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H"
+          },
+          "range": ">=11.0.8 <11.0.14"
+        }
+      ],
+      "effects": [],
+      "range": "11.0.0 - 11.0.24",
+      "nodes": [
+        "node_modules/minimatch"
+      ],
+      "fixAvailable": true
+    },
+    "peggy": {
+      "name": "peggy",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "@peggyjs/from-mem"
+      ],
+      "effects": [
+        "meta-language"
+      ],
+      "range": "4.0.1 - 5.1.0",
+      "nodes": [
+        "node_modules/peggy"
+      ],
+      "fixAvailable": {
+        "name": "command-stream",
+        "version": "2.4.0",
+        "isSemVerMajor": true
+      }
+    },
+    "semver": {
+      "name": "semver",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1253088,
+          "name": "semver",
+          "dependency": "semver",
+          "title": "node-semver has Regular Expression Denial of Service (ReDoS) in range parsing",
+          "url": "https://github.com/advisories/GHSA-rfgr-cjwv-66j6",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-400",
+            "CWE-770"
+          ],
+          "cvss": {
+            "score": 6.2,
+            "vectorString": "CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+          },
+          "range": ">=7.0.0 <7.8.6"
+        }
+      ],
+      "effects": [
+        "@peggyjs/from-mem"
+      ],
+      "range": "7.0.0 - 7.8.5",
+      "nodes": [
+        "node_modules/@peggyjs/from-mem/node_modules/semver"
+      ],
+      "fixAvailable": {
+        "name": "command-stream",
+        "version": "2.4.0",
+        "isSemVerMajor": true
+      }
+    }
+  },
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 1,
+      "moderate": 8,
+      "high": 0,
+      "critical": 0,
+      "total": 9
+    },
+    "dependencies": {
+      "prod": 397,
+      "dev": 104,
+      "optional": 21,
+      "peer": 0,
+      "peerOptional": 0,
+      "total": 521
+    }
+  }
+}

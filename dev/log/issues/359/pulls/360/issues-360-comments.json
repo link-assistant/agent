@@ -1,0 +1,26 @@
+[
+  {
+    "id": 8259816872,
+    "html_url": "https://github.com/link-assistant/agent/pull/360#issuecomment-8259816872",
+    "user": "konard",
+    "body": "🤖 **AI Work Session Started**\n\nStarted at 2026-12-31T16:38:12.123Z. Please wait for it to finish before giving feedback.\n\n_Runtime: solve `v2.63.3` · tool `codex` · model `gpt-6.3-astra` · task image `konard/hive-mind:2.63.3@sha256:31379aac434ad4c3e6937764d4ab97ab4052397c1ecd5940e83bd7d83937c69e`_"
+  },
+  {
+    "id": 8260504951,
+    "html_url": "https://github.com/link-assistant/agent/pull/360#issuecomment-8260504951",
+    "user": "konard",
+    "body": "<!-- hive-mind:working-session-summary -->\n## Working session summary\n\n[PR #360](https://github.com/link-assistant/agent/pull/360) is ready for review and remains unmerged.\n\n**All ten workflow runs passed** at commit `127e857`, with 39 passing checks and five expected skips.\n\n- Fixed recovery for unassigned GitHub-hosted runners.\n- Strengthened CI gates, dependency audits and release validation.\n- Compared 1,348 files across all three requested templates.\n- Archived the [investigation, logs and evidence](https://github.com/link-assistant/agent/blob/issue-359-0a90c8f2db87/dev/log/issues/359/pulls/360/ANALYSIS.md).\n- Reported a shared defect in [upstream issue #428](https://github.com/link-foundation/js-ai-driven-development-pipeline-template/issues/428).\n\nThe working tree is clean, the branch includes the latest `main`, and no review findings arrived during the 15-minute review window.\n\n**Operational notes:** Automatic runner recovery becomes active after merge. GitHub’s dependency comparison API returned HTTP 403, so main now provides explicit configuration instructions if access remains unavailable. Both lockfile audits passed.\n\nTotal active work time was approximately 42 minutes.\n\n---\n*This summary was automatically extracted from the AI working session output.*"
+  },
+  {
+    "id": 8260556953,
+    "html_url": "https://github.com/link-assistant/agent/pull/360#issuecomment-8260556953",
+    "user": "konard",
+    "body": "## 🤖 Solution Draft Log\nThis log file contains the complete execution trace of the AI solution draft process.\n\n### 💰 Cost estimation: $24.311482 (public pricing)\n\n### 📊 **Context and tokens usage:**\n\nAuto-compaction at 150k tokens\n\n(2 sub-sessions)\n1. ~150K / 272K (55%) input tokens, 21.6K / 128K (17%) output tokens\n2. ~226.5K / 272K (83%) input tokens, 32.5K / 128K (25%) output tokens\n\n_Sub-session values are estimates from observed compact events; the Total line remains exact._\n\nTotal: (376.5K + 18.8M cached) input tokens, 54.1K output tokens\n\n### 🤖 **Models used:**\n- Tool: OpenAI Codex\n- **Model: GPT-6.3 Astra** (`gpt-6.3-astra`)\n- Thinking level: high\n\n### 📎 **Log file uploaded as Repository** (692KB)\n- [View complete solution draft log](https://raw.githubusercontent.com/konard/public-logs/main/tmp-hive-mind-log-upload-87bLcN/f66fe722a75aad7a/sanitized.log.txt)\n\n---\n*Now working session is ended, feel free to review and add any feedback on the solution draft.*"
+  },
+  {
+    "id": 8260940196,
+    "html_url": "https://github.com/link-assistant/agent/pull/360#issuecomment-8260940196",
+    "user": "konard",
+    "body": "## 🔄 Auto-restart 1/5\n\n**Reason:** CI failures detected\n\n**Evidence:**\n- Failing check: Pipeline Status — https://github.com/link-assistant/agent/actions/runs/53005554152/job/164130185786\n\nStarting a new session to address it."
+  }
+]

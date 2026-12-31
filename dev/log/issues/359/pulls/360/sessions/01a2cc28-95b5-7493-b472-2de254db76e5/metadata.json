@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "collectedAt": "2026-12-31T17:07:00.780Z",
+  "issueNumber": 359,
+  "prNumber": 360,
+  "branchName": "issue-359-0a90c8f2db87",
+  "tool": "codex",
+  "sessionId": "01a2cc28-95b5-7493-b472-2de254db76e5",
+  "rawCommand": "/home/box/.nvm/versions/node/v26.15.1/bin/node /home/box/.bun/bin/solve https://github.com/link-assistant/agent/issues/359 --development-log --deep-analysis --auto-merge --think high --attach-logs --verbose --no-tool-check --disable-report-issue --language en --working-directory /tmp/gh-issue-solver-1798721236525 --resume 01a2cc28-95b5-7493-b472-2de254db76e5",
+  "developmentLogDirectory": "./dev/log/issues/359/pulls/360",
+  "caseStudyDirectory": "./docs/case-studies/issue-359",
+  "artifacts": {
+    "solveLog": "./dev/log/issues/359/pulls/360/sessions/01a2cc28-95b5-7493-b472-2de254db76e5/solve.log",
+    "solveLogRange": {
+      "startByte": 0,
+      "endByte": 703991
+    },
+    "sessionFiles": [
+      "./dev/log/issues/359/pulls/360/sessions/01a2cc28-95b5-7493-b472-2de254db76e5/codex-01a2cc28-95b5-7493-b472-2de254db76e5.jsonl"
+    ]
+  }
+}

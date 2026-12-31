@@ -3,7 +3,7 @@
 // Experiment: Verify the process name fix works when the agent is spawned via bun run
 // This simulates how the CI tests will verify it
 
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
@@ -53,8 +53,8 @@ if (os === 'linux') {
   console.log(comm);
 } else if (os === 'darwin') {
   // On macOS, use ps to check the comm name
-  const { execSync } = require('child_process');
-  const ps = execSync('ps -p ' + process.pid + ' -o comm=').toString().trim();
+  const { execFileSync } = require('child_process');
+  const ps = execFileSync('ps', ['-p', String(process.pid), '-o', 'comm=']).toString().trim();
   console.log(ps.split('/').pop()); // Get just the binary name
 } else {
   console.log('unsupported');
@@ -67,7 +67,7 @@ fs.writeFileSync(testScriptPath, testScript);
 
 try {
   // Run it
-  const result = execSync(`bun ${testScriptPath}`).toString().trim();
+  const result = execFileSync('bun', [testScriptPath]).toString().trim();
   console.log('Process comm name:', result);
   console.log('Test result:', result === 'agent' ? 'PASS' : 'FAIL');
 } finally {

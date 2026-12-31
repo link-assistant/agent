@@ -1,0 +1,29 @@
+bun test v1.5.0 (9749a871a)
+
+tests/model-validation.ts:
+(pass) Model validation - parseModelWithResolution > rejects a missing short name instead of falling back [0.40ms]
+(pass) Model validation - parseModelWithResolution > resolves a known short name to its provider [0.07ms]
+(pass) Model validation - parseModelWithResolution > keeps explicit provider and model IDs [0.04ms]
+(pass) Model validation - parseModelWithResolution > suggests an available model after a failed lookup [0.06ms]
+(pass) Finish reason inference - processor.ts > should infer tool-calls when finishReason is undefined but tool calls exist
+(pass) Finish reason inference - processor.ts > should preserve original finishReason when defined
+(pass) Loop exit condition - prompt.ts > should continue loop when finish is unknown but tool calls exist
+(pass) Loop exit condition - prompt.ts > should exit loop when finish is unknown and no tool calls
+(pass) Loop exit condition - prompt.ts > should exit loop immediately when finish is unknown with zero tokens (#196) [0.02ms]
+(pass) Loop exit condition - prompt.ts > should exit loop when finish is stop/end-turn/etc [0.02ms]
+(pass) Loop exit condition - prompt.ts > should continue loop when finish is tool-calls
+(pass) ModelNotFoundError > should include providerID and modelID in error data [0.01ms]
+(pass) parseModelConfig - model argument handling (#196) > should throw on empty provider in explicit format instead of defaulting [0.03ms]
+(pass) parseModelConfig - model argument handling (#196) > should throw on empty model in explicit format instead of defaulting
+(pass) parseModelConfig - model argument handling (#196) > should always prefer CLI argument over yargs value
+(pass) Integration scenarios - Issue #194 > documents the original failure scenario
+(pass) Integration scenarios - Issue #194 > documents the expected behavior after fix
+(pass) Provider.state export - Issue #198 > Provider.state should be exported and callable [0.08ms]
+(pass) Provider.state export - Issue #198 > zero-token error should include model info and publish error event [0.02ms]
+(pass) Integration scenarios - Issue #196 > documents the model substitution failure
+(pass) Integration scenarios - Issue #196 > documents zero-token provider failure detection
+
+ 21 pass
+ 0 fail
+ 30 expect() calls
+Ran 21 tests across 1 file. [207.00ms]

@@ -98,7 +98,8 @@ workflow_file() {
   fi
 }
 
-failed="$(join_names "$(select_by_result unsuccessful)")"
+failed_lines="$(select_by_result unsuccessful)"
+failed="$(join_names "$failed_lines")"
 cancelled_lines="$(select_by_result cancelled)"
 cancelled="$(join_names "${cancelled_lines}")"
 
@@ -142,6 +143,10 @@ if [ -n "$cancelled" ]; then
     echo "::error::Pipeline has cancelled jobs: ${unexplained}. No newer run replaced them; a job killed by 'timeout-minutes' is reported as cancelled, which would otherwise hide the failure."
     status=1
   fi
+fi
+
+if [ "$status" -eq 0 ] && [ -z "$cancelled" ] && [ -n "${STATUS_POLICY:-}" ]; then
+  node "${script_dir}/required-jobs.mjs"
 fi
 
 if [ "$status" -eq 0 ]; then

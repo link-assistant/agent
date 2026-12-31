@@ -42,8 +42,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-matrix
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-matrix
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     outputs:
       os: ${{ steps.resolve.outputs.os }}
     steps:
@@ -61,11 +61,17 @@ jobs:
   test:
     name: Integration Tests (${{ matrix.os }})
     needs: [matrix]
-    runs-on: ${{ matrix.os }}
+    # Keep the requested ARM runner for manual runs. Only automated
+    # recovery changes the pool after a confirmed acquisition failure.
+    runs-on: >-
+      ${{ matrix.os == 'macos-15' &&
+          fromJSON('{"1":"macos-15","2":"macos-15-intel","3":"macos-26-intel"}')
+          [github.triggering_actor == 'github-actions[bot]' && github.run_attempt || '1']
+          || matrix.os }}
     timeout-minutes: 30
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-test-${{ matrix.os }}
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-test-${{ matrix.os }}
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     strategy:
       fail-fast: false
       matrix:
@@ -134,8 +140,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-pipeline-status
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-pipeline-status
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     if: always()
     needs:
       - matrix
@@ -147,6 +153,8 @@ jobs:
 
       - name: Fail the run when a required job was cancelled or failed
         env:
+          PR_ACTION: ${{ github.event.action }}
+          STATUS_POLICY: integration-tests
           NEEDS_JSON: ${{ toJSON(needs) }}
           RUN_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           HEAD_REF: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}

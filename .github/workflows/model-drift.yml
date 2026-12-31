@@ -9,6 +9,7 @@ on:
     paths:
       - 'scripts/check-pipeline-status.sh'
       - 'scripts/job-cancel-policy.mjs'
+      - 'scripts/required-jobs.mjs'
       - 'js/src/provider/**'
       - 'js/src/config/defaults.ts'
       - 'scripts/*model*.mjs'
@@ -19,6 +20,7 @@ on:
     paths:
       - 'scripts/check-pipeline-status.sh'
       - 'scripts/job-cancel-policy.mjs'
+      - 'scripts/required-jobs.mjs'
       - 'js/src/provider/**'
       - 'js/src/config/defaults.ts'
       - 'scripts/*model*.mjs'
@@ -39,8 +41,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-model-drift
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-model-drift
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -72,8 +74,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-pipeline-status
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-pipeline-status
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     if: always()
     needs:
       - model-drift
@@ -84,6 +86,8 @@ jobs:
 
       - name: Fail the run when a required job was cancelled or failed
         env:
+          PR_ACTION: ${{ github.event.action }}
+          STATUS_POLICY: model-drift
           NEEDS_JSON: ${{ toJSON(needs) }}
           RUN_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           HEAD_REF: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}

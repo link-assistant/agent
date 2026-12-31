@@ -7,6 +7,7 @@ on:
     paths:
       - 'scripts/check-pipeline-status.sh'
       - 'scripts/job-cancel-policy.mjs'
+      - 'scripts/required-jobs.mjs'
       - '**.md'
       - '**.html'
       - '.github/workflows/links.yml'
@@ -18,6 +19,7 @@ on:
     paths:
       - 'scripts/check-pipeline-status.sh'
       - 'scripts/job-cancel-policy.mjs'
+      - 'scripts/required-jobs.mjs'
       - '**.md'
       - '**.html'
       - '.github/workflows/links.yml'
@@ -45,8 +47,8 @@ jobs:
     # external hosts or Wayback Machine probes from hanging the workflow.
     timeout-minutes: 10
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-link-checker
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-link-checker
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     permissions:
       contents: read
     steps:
@@ -139,8 +141,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-pipeline-status
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-pipeline-status
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     if: always()
     needs:
       - link-checker
@@ -151,6 +153,8 @@ jobs:
 
       - name: Fail the run when a required job was cancelled or failed
         env:
+          PR_ACTION: ${{ github.event.action }}
+          STATUS_POLICY: links
           NEEDS_JSON: ${{ toJSON(needs) }}
           RUN_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           HEAD_REF: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}

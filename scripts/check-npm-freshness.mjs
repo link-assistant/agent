@@ -17,11 +17,27 @@ function npm(args) {
       )
     );
   }
-  const value = JSON.parse(result.stdout || '{}');
+  return parseNpmResult(args[0], result);
+}
+
+export function parseNpmResult(command, result) {
+  const value = JSON.parse(result.stdout);
+  if (
+    result.status !== 0 &&
+    (command !== 'outdated' || !Object.keys(value).length)
+  ) {
+    throw new Error(`npm ${command} failed: ${result.stderr}`);
+  }
   if (value.error) {
     throw new Error(
-      `npm ${args[0]} failed: ${value.error.summary || value.error.code}`
+      `npm ${command} failed: ${value.error.summary || value.error.code}`
     );
+  }
+  if (
+    command === 'outdated' &&
+    (!value || typeof value !== 'object' || Array.isArray(value))
+  ) {
+    throw new Error('Malformed npm outdated response');
   }
   return value;
 }

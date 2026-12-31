@@ -1,0 +1,14 @@
+# Give CodeQL a crate graph for these standalone issue reproductions.
+[package]
+name = "bash-web-reproductions"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "pipe_deadlock"
+path = "pipe_deadlock.rs"
+
+[[bin]]
+name = "truncate_panic"
+path = "truncate_panic.rs"
