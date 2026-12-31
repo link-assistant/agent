@@ -13,6 +13,7 @@ import { Server } from './server/server.ts';
 import { Instance } from './project/instance.ts';
 import { Log } from './util/log.ts';
 import { parseModelConfig } from './cli/model-config.js';
+import { formatEventLine, setLinoOutput } from './cli/event-format.ts';
 import { buildRunOptions } from './cli/run-options.js';
 import { readOutputSchema } from './cli/output-schema.ts';
 // Bus is used via createBusEventSubscription in event-handler.js
@@ -77,8 +78,7 @@ process.stderr.write = function (chunk, encoding, callback) {
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     try {
       JSON.parse(trimmed);
-      // Already JSON, pass through
-      return originalStderrWrite(chunk, encoding, callback);
+      return originalStderrWrite(formatEventLine(str), encoding, callback);
     } catch (_e) {
       // Not valid JSON, wrap it
     }
@@ -100,7 +100,7 @@ process.stderr.write = function (chunk, encoding, callback) {
         errorType: 'RuntimeError',
         message: trimmed,
       })}\n`;
-  return originalStderrWrite(wrapped, encoding, callback);
+  return originalStderrWrite(formatEventLine(wrapped), encoding, callback);
 };
 
 // Install global error handlers to ensure non-zero exit codes
@@ -680,7 +680,7 @@ async function main() {
       .command(ToolsCommand)
       // Default command for agent mode (when no subcommand specified)
       .command({
-        command: '$0',
+        command: ['run [message..]', '$0'],
         describe: 'Run agent in interactive or stdin mode (default)',
         builder: buildRunOptions,
         handler: async (argv) => {
@@ -697,10 +697,12 @@ async function main() {
           const compactJson =
             argv['compact-json'] === true || config.compactJson;
 
-          // Check if --prompt flag was provided
-          if (argv.prompt) {
-            // Direct prompt mode - bypass stdin entirely
-            const request = { message: argv.prompt };
+          // Both --prompt and a positional run message bypass stdin.
+          const prompt =
+            argv.prompt ||
+            (Array.isArray(argv.message) && argv.message.join(' '));
+          if (prompt) {
+            const request = { message: prompt };
             await runAgentMode(argv, request);
             return;
           }
@@ -914,9 +916,13 @@ async function main() {
         // After this call, the global `config` variable is fully resolved.
         // See: https://github.com/link-foundation/lino-arguments
         initConfig();
+        setLinoOutput(argv.outputFormat === 'lino');
 
-        // Override compact-json from argv if explicitly set.
-        if (argv['compact-json'] === true) {
+        // OpenCode's explicit run --format json emits one record per line.
+        if (
+          argv['compact-json'] === true ||
+          (argv._[0] === 'run' && argv.outputFormat === 'json')
+        ) {
           config.compactJson = true;
         }
         const isCompact = config.compactJson;

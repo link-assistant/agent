@@ -9,6 +9,7 @@
  * All output includes a `type` field for easy parsing.
  */
 
+import { formatEventLine } from './event-format';
 import { EOL } from 'os';
 import { config } from '../config/config';
 
@@ -23,6 +24,7 @@ export type OutputType =
   | 'step_start'
   | 'step_finish'
   | 'text'
+  | 'reasoning'
   | 'tool_use'
   | 'result'
   | 'init'
@@ -129,7 +131,7 @@ export function formatJson(message: OutputMessage, compact?: boolean): string {
  */
 export function writeStdout(message: OutputMessage, compact?: boolean): void {
   const json = formatJson(message, compact);
-  process.stdout.write(json + EOL);
+  process.stdout.write(formatEventLine(json + EOL));
 }
 
 /**

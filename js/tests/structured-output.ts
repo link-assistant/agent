@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { decode, encode } from 'lino-objects-codec';
+import { decode, decodeLine, encode } from 'lino-objects-codec';
 import { readOutputSchema } from '../src/cli/output-schema';
 import { structuredOutputStep } from '../src/session/structured-output';
 
@@ -35,10 +35,17 @@ function replyTool(name: string, args: string) {
   );
 }
 
-function streamReply(delta: Record<string, unknown>, finish: string) {
+function streamReply(
+  delta: Record<string, unknown> | Record<string, unknown>[],
+  finish: string
+) {
+  const chunks = Array.isArray(delta) ? delta : [delta];
   return new Response(
     [
-      [{ role: 'assistant', ...delta }, null],
+      ...chunks.map((chunk, i) => [
+        i === 0 ? { role: 'assistant', ...chunk } : chunk,
+        null,
+      ]),
       [{}, finish],
     ]
       .map(
@@ -103,17 +110,19 @@ async function runGateway({
       cmd: [
         process.execPath,
         join(import.meta.dir, '../src/index.js'),
+        ...args,
         '--model',
         `schema-gateway/${model}`,
-        '--compact-json',
+        ...(args[0] === 'run' ? [] : ['--compact-json']),
         '--no-summarize-session',
         '--no-generate-title',
         '--no-retry-on-rate-limits',
         ...(serverMode ? [] : ['--no-server']),
         ...(continued
           ? ['--no-auto-merge-queued-messages']
-          : ['--prompt', 'Give a verdict']),
-        ...args,
+          : args[0] === 'run'
+            ? []
+            : ['--prompt', 'Give a verdict']),
       ],
       cwd: directory,
       stdin: continued
@@ -164,6 +173,7 @@ async function runGateway({
     const events = parse(stdout);
     return {
       status,
+      stdout,
       events,
       stderr,
       context: `${stdout}\n${stderr}`,
@@ -389,3 +399,77 @@ test('wraps non-object results while still validating local references and forma
     })
   ).toThrow();
 });
+
+for (const format of ['json', 'lino', 'stream-json']) {
+  test(`streams completed OpenAI-compatible reasoning separately from text in ${format} (#356)`, async () => {
+    const reasoning = 'Check (a: b)\nthen "verify" ✓';
+    const run = await runGateway({
+      args:
+        format === 'json'
+          ? ['run', '--format', format, 'Give a verdict']
+          : ['--output-format', format],
+      serverMode: format === 'lino',
+      continued: format === 'lino',
+      responses: ['first', 'second'].map((content) =>
+        streamReply(
+          [
+            { reasoning_content: 'Check (a: b)\n' },
+            { reasoning_content: 'then "verify" ✓' },
+            { content },
+          ],
+          'stop'
+        )
+      ),
+    });
+    expect(run.status, run.context).toBe(0);
+    expect(run.requests.length, run.context).toBe(format === 'lino' ? 2 : 1);
+    const events = run.stdout
+      .trim()
+      .split(/\r?\n/)
+      .map((notation) =>
+        format === 'lino' ? decodeLine({ notation }) : JSON.parse(notation)
+      );
+    expect(events.every((event) => typeof event.type === 'string')).toBe(true);
+    if (format === 'stream-json') {
+      expect(
+        events
+          .filter((event) => event.type === 'message')
+          .map((event) => event.content)
+      ).toEqual([
+        [{ type: 'thinking', thinking: reasoning }],
+        [{ type: 'text', text: 'first' }],
+      ]);
+      return;
+    }
+    const answers = format === 'lino' ? ['first', 'second'] : ['first'];
+    expect(
+      events
+        .filter((event) =>
+          ['step_start', 'reasoning', 'text', 'step_finish'].includes(
+            event.type
+          )
+        )
+        .map((event) => event.type)
+    ).toEqual(
+      answers.flatMap(() => ['step_start', 'reasoning', 'text', 'step_finish'])
+    );
+    const thoughts = events.filter((event) => event.type === 'reasoning');
+    for (const event of thoughts) {
+      expect(event).toMatchObject({
+        sessionID: expect.stringMatching(/^ses_/),
+        timestamp: expect.any(Number),
+        part: {
+          type: 'reasoning',
+          sessionID: event.sessionID,
+          text: reasoning,
+          time: { start: expect.any(Number), end: expect.any(Number) },
+        },
+      });
+    }
+    expect(
+      events
+        .filter((event) => event.type === 'text')
+        .map((event) => event.part.text)
+    ).toEqual(answers);
+  }, 30000);
+}

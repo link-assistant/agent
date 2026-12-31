@@ -289,8 +289,8 @@ Options:
                                  Choices: "opencode" (default), "claude" (experimental)
   --json-schema                  Require a final answer matching a JSON Schema file or inline JSON
   --lino-schema                  Require a final answer matching a Links Notation schema file or inline value
-  --output-format                Alias for JSON output format
-                                 Choices: "json" (OpenCode), "stream-json" (Claude NDJSON)
+  --output-format, --format      Event format
+                                 Choices: "json" (OpenCode), "lino" (Links Notation), "stream-json" (Claude NDJSON)
   --input-format                 Input format
                                  Choices: "text" (default), "stream-json" (Claude JSONL)
   --use-existing-claude-oauth    Use existing Claude OAuth credentials
@@ -410,12 +410,32 @@ echo "hi" | agent --json-standard opencode
 ```
 
 - **Format**: Pretty-printed JSON (human-readable with indentation)
-- **Event Types**: `step_start`, `step_finish`, `text`, `tool_use`, `error`
+- **Event Types**: `step_start`, `step_finish`, `reasoning`, `text`, `tool_use`, `error`
   (`error` only for failures that end the turn or session; a failed tool call
   is reported on its `tool_use` event — see
   [Error Events](../docs/stdin-mode.md#error-events))
 - **Timestamps**: Unix milliseconds (number)
 - **Session ID**: `sessionID` (camelCase)
+
+#### Reasoning and Links Notation
+
+When a provider returns reasoning text, the CLI emits a `reasoning` event
+when each part finishes. Read `part.text` for that part and use `text` events
+for the answer. The event includes `timestamp`, `sessionID` and the complete
+part with its IDs, timing and any provider metadata. A token count alone
+does not produce a reasoning event.
+
+```bash
+agent run --format json "Check this calculation"
+agent run --format lino "Check this calculation"
+echo "Check this calculation" | agent --output-format lino
+```
+
+The explicit `run --format json` command writes one JSON event per line.
+Links Notation carries the same OpenCode records, including logs, input,
+steps and tool calls. Decode each line with `decodeLine({ notation: line })`
+from `lino-objects-codec` to recover the event, including multiline text.
+The `--lino-schema` option independently controls the final answer schema.
 
 #### Claude Standard (experimental)
 
@@ -429,6 +449,7 @@ echo "hi" | agent --json-standard claude
 - **Event Types**: `init`, `message`, `tool_use`, `tool_result`, `result`
 - **Timestamps**: ISO 8601 strings
 - **Session ID**: `session_id` (snake_case)
+- Assistant reasoning uses a `thinking` content block with a `thinking` string. Answer text stays in separate `text` blocks.
 - **Model**: the `init` event reports the resolved model as `"model": "<provider>/<model>"`
 
 #### Model Routing Attestation
@@ -861,7 +882,7 @@ js/
 This agent-cli reproduces the core architecture of [OpenCode](https://github.com/anomalyco/opencode)'s `run --format json` command:
 
 - **Streaming JSON Events**: Instead of single responses, outputs real-time event stream
-- **Event Types**: `tool_use`, `text`, `step_start`, `step_finish`, `error`
+- **Event Types**: `tool_use`, `reasoning`, `text`, `step_start`, `step_finish`, `error`
 - **Session Management**: Each request gets a unique session ID
 - **Tool Execution**: 13 tools with unrestricted access (bash, read, write, edit, list, glob, grep, websearch, codesearch, batch, task, todo, webfetch)
 - **Compatible Format**: Events match OpenCode's JSON schema for interoperability
