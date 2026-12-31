@@ -20,3 +20,31 @@ test('Cargo audit enforces warnings and both experiment binaries have a crate gr
     expect(experiments).toContain(`path = "${bin}.rs"`);
   }
 });
+
+test('the built-in Secretlint preset needs no deprecated package', () => {
+  const workflow = read('.github/workflows/js.yml');
+  expect(workflow).toMatch(/-p secretlint@\d+\.\d+\.\d+ secretlint/);
+  expect(workflow).not.toContain('-p @secretlint/');
+  expect(read('.secretlintrc.json')).toContain(
+    '@secretlint/secretlint-rule-preset-recommend'
+  );
+});
+
+test('both lockfiles exclude obsolete parser peers and affected transitive pins', () => {
+  const npm = JSON.parse(read('js/package-lock.json')).packages;
+  const bun = read('js/bun.lock');
+  for (const [name, version] of [
+    ['cross-spawn', '7.0.6'],
+    ['semver', '7.7.4'],
+    ['web-tree-sitter', '0.25.10'],
+  ]) {
+    expect(
+      Object.entries(npm).some(
+        ([path, entry]) =>
+          path.endsWith(`node_modules/${name}`) && entry.version === version
+      )
+    ).toBe(false);
+    expect(bun).not.toContain(`["${name}@${version}"`);
+  }
+  expect(npm['node_modules/@opentui/core']).toBeUndefined();
+});

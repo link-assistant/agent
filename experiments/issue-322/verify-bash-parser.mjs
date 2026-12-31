@@ -1,6 +1,6 @@
 // Run from the repository root with Bun. This packs the current Agent source,
 // installs it in fresh projects, and runs the real bash tool tests with each
-// parser version. The 0.27 peer conflict remains expected until OpenTUI upgrades.
+// parser version.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
@@ -20,16 +20,18 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const workspace = mkdtempSync(join(tmpdir(), 'agent-tree-sitter-'));
 const versions = process.argv.slice(2);
 if (versions.length === 0) {
-  versions.push('0.25.10', '0.27.1');
+  const manifest = JSON.parse(readFileSync(join(root, 'js', 'package.json')));
+  versions.push(
+    '0.25.10',
+    manifest.dependencies['web-tree-sitter'].replace(/^\^/, '')
+  );
 }
 
-const run = (command, args, cwd, allowFailure = false) => {
+const run = (command, args, cwd) => {
   const result = spawnSync(command, args, { cwd, encoding: 'utf8' });
   process.stdout.write(result.stdout ?? '');
   process.stderr.write(result.stderr ?? '');
-  if (!allowFailure) {
-    assert.equal(result.status, 0, `${command} ${args.join(' ')} failed`);
-  }
+  assert.equal(result.status, 0, `${command} ${args.join(' ')} failed`);
   return result;
 };
 
@@ -68,24 +70,23 @@ try {
     );
     console.log(`\nPacked Agent with web-tree-sitter@${version}`);
     const installed = run('bun', ['install', '--ignore-scripts'], fixture);
-    const peers = run('npm', ['ls', 'web-tree-sitter', '--all'], fixture, true);
-    if (version === '0.25.10') {
-      assert.doesNotMatch(installed.stderr, /incorrect peer dependency/);
-      assert.equal(peers.status, 0, 'the pinned package must have valid peers');
-    } else {
-      // Bun up to 1.4.3 warns about the peer; 1.4.4 installs silently, so
-      // `npm ls` is the check that holds on every Bun release.
-      if (/incorrect peer dependency/.test(installed.stderr)) {
-        assert.ok(
-          installed.stderr.includes(
-            `incorrect peer dependency "web-tree-sitter@${version}"`
-          ),
-          'the peer warning must name the newer runtime'
-        );
+    assert.doesNotMatch(installed.stderr, /incorrect peer dependency/);
+    // npm cannot verify Bun's local tarball metadata. Inspect the parser
+    // dependency itself and keep the complete npm diagnostic on failure.
+    const peers = spawnSync(
+      'npm',
+      ['ls', 'web-tree-sitter', '--all', '--json'],
+      {
+        cwd: fixture,
+        encoding: 'utf8',
       }
-      assert.notEqual(peers.status, 0, 'OpenTUI still requires the older peer');
-      assert.match(peers.stderr, /invalid: web-tree-sitter@/);
-    }
+    );
+    assert.equal(peers.status, 0, peers.stderr || peers.stdout);
+    const parser = JSON.parse(peers.stdout).dependencies[
+      '@link-assistant/agent'
+    ].dependencies['web-tree-sitter'];
+    assert.equal(parser.version, version);
+    assert.ok(!parser.invalid);
     const agent = join(fixture, 'node_modules', '@link-assistant', 'agent');
     mkdirSync(join(agent, 'tests'));
     copyFileSync(

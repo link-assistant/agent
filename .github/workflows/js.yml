@@ -186,7 +186,7 @@ jobs:
         working-directory: js
 
       - name: Scan for committed secrets
-        run: npx --yes -p secretlint -p @secretlint/secretlint-rule-preset-recommend secretlint "**/*"
+        run: npx --yes -p secretlint@15.5.0 secretlint "**/*"
 
       - name: Run ESLint
         run: npm run lint
@@ -327,6 +327,7 @@ jobs:
         id: pack
         working-directory: js
         run: |
+          set -o pipefail
           TARBALL=$(bun pm pack --quiet | tail -1)
           echo "tarball=$TARBALL" >> "$GITHUB_OUTPUT"
 
@@ -401,6 +402,7 @@ jobs:
         id: check_changesets
         run: |
           # Count changeset files (excluding README.md and config.json)
+          set -o pipefail
           CHANGESET_COUNT=$(find js/.changeset -name "*.md" ! -name "README.md" | wc -l)
           echo "Found $CHANGESET_COUNT changeset file(s)"
           if [ "$CHANGESET_COUNT" -gt 0 ]; then
