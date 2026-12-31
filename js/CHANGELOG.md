@@ -1,5 +1,13 @@
 # @link-assistant/agent
 
+## 0.32.0
+
+### Minor Changes
+
+- dcab0a0: Add headless OpenCode, Codex and Pi tool and protocol presets, unified JSON and Links Notation streams, and minimal prompt options. Release consumed input and bound response buffering.
+
+  Switch the withdrawn Kilo free Ultra default to Nemotron 3.5 Super VL. Existing short and provider-qualified aliases warn and resolve to the available free model.
+
 ## 0.31.0
 
 ### Minor Changes
