@@ -96,7 +96,10 @@ Use the following fields at the prompt level, inside Codex `params`, or in
 Send additional frames without closing stdin. Each ordinary prompt waits
 for earlier work to finish. `steer`, `turn/steer` and a Pi prompt with
 `streamingBehavior` set to `steer` take priority at the next model step.
-`follow_up` waits for the active loop. `clear_queue` removes queued prompts.
+In Pi, `follow_up` starts another turn in the same run after the current
+turn finishes. Native Pi emits the assistant message before tool execution
+and retains the latest progress per tool. Unified events also expose
+intermediate progress as it arrives. `clear_queue` removes queued prompts.
 `abort`, `interrupt` and `turn/interrupt` cancel the current turn.
 A `system` frame with `message` changes instructions for later prompts.
 When approval is enabled every projection can emit `permission_request`.

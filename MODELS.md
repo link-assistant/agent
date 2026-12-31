@@ -83,6 +83,8 @@ The default model is **Nemotron 3.5 Super VL Free** (`kilo/nemotron-3.5-super-vl
 
 > **Note:** Nemotron 3 Super Free (`kilo/nemotron-3-super-free`, gateway ID `nvidia/nemotron-3-super-120b-a12b:free`) was the default until Kilo withdrew it. The old ID is kept as a deprecated alias: it runs on `kilo/nemotron-3.5-super-vl-free` and logs a warning naming the replacement. See [issue #335](https://github.com/link-assistant/agent/issues/335).
 
+The withdrawn `kilo/nemotron-3-ultra-free` and `nemotron-3-ultra-free` aliases also route to `kilo/nemotron-3.5-super-vl-free` with a warning. Kilo marks the free route as eligible for training on prompts. Choose an appropriate provider before sending sensitive data.
+
 For test runs and automation, the default model can be overridden with `LINK_ASSISTANT_AGENT_DEFAULT_MODEL`; an explicit `--model` option still takes precedence. The compaction defaults have matching override variables: `LINK_ASSISTANT_AGENT_DEFAULT_COMPACTION_MODEL`, `LINK_ASSISTANT_AGENT_DEFAULT_COMPACTION_MODELS`, and `LINK_ASSISTANT_AGENT_DEFAULT_COMPACTION_SAFETY_MARGIN_PERCENT`.
 
 ### Models for Compaction and Session Summaries
@@ -104,7 +106,7 @@ A model that has no context window to run out of can say so in the provider conf
 1. **Nemotron 3.5 Super VL** (`kilo/nemotron-3.5-super-vl-free`) — default (1,000,000 context).
 2. **Nemotron 3.5 Lightning** (`kilo/nemotron-3.5-lightning-free`) — 1,000,000 context.
 
-These built-in IDs were checked against the [Kilo catalog](https://api.kilo.ai/api/gateway/models) on October 12, 2026. See [Free Models](FREE_MODELS.md) for withdrawals and the scheduled drift check.
+These built-in IDs were checked against the [Kilo catalog](https://api.kilo.ai/api/gateway/models) on December 31, 2026. See [Free Models](FREE_MODELS.md) for withdrawals and the scheduled drift check.
 
 ## Usage Examples
 
@@ -276,5 +278,3 @@ echo "hello" | agent --model kilo/nemotron-3.5-lightning-free
 ```
 
 The six previous free aliases (GLM-5, GLM 4.5 Air, MiniMax M2.5, Giga Potato, Trinity Large Preview, and DeepSeek R1) were removed because their gateway IDs disappeared. For exact ID mappings, additional model overrides, and paid model authentication, see [Kilo Gateway Documentation](docs/kilo.md).
-
-The withdrawn `kilo/nemotron-3-ultra-free` and `nemotron-3-ultra-free` aliases also route to `kilo/nemotron-3.5-super-vl-free` with a warning. Kilo marks the free route as eligible for training on prompts. Choose an appropriate provider before sending sensitive data.

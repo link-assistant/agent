@@ -96,7 +96,13 @@ Paths below are relative to `js/` unless otherwise specified.
 3. Run `bun test ./tests/protocol-presets.ts ./tests/tool-presets.ts
    ./tests/structured-output.ts ./tests/mcp-reliability.ts` for the
    subprocess, tool and provider cases. Tests use the echo model, a local
-   mock gateway and fixture servers. These checks detect specific leaks
+   mock gateway and fixture servers. Keep stdin open until the first reply
+   in each native protocol to verify live Links Notation input and output.
+   Patch tests include a valid change followed by a malformed one and a
+   move of a file without a final newline. Previously the first change
+   could be applied alone and a move could add a newline. The tests now
+   verify rejection before writing and byte preservation on a move.
+   These checks detect specific leaks
    and edge cases. They cannot establish a universal bound on provider
    libraries, intentional session history or every future upstream version.
 

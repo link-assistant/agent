@@ -3,15 +3,15 @@ state:	OPEN
 author:	konard (Konstantin Diachenko)
 labels:	documentation, enhancement
 comments:	0
-assignees:	
-projects:	
-milestone:	
+assignees:
+projects:
+milestone:
 issue-type:	Feature
-parent:	
-sub-issues:	
-sub-issues-completed:	
-blocked-by:	
-blocking:	
+parent:
+sub-issues:
+sub-issues-completed:
+blocked-by:
+blocking:
 number:	344
 --
  and go towards merging of features from both OpenCode and Codex, while still supporting both their protocols

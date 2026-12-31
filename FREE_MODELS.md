@@ -2,7 +2,7 @@
 
 The agent's default is **Nemotron 3.5 Super VL on Kilo Gateway**. For reliable gateway access, run `agent auth login` and select Kilo Gateway, or set `KILO_API_KEY`. Anonymous access is subject to gateway restrictions.
 
-> **Last checked:** October 12, 2026 against the [Kilo model catalog](https://api.kilo.ai/api/gateway/models) and [OpenCode Zen model catalog](https://opencode.ai/zen/v1/models).
+> **Last checked:** December 31, 2026 against the [Kilo model catalog](https://api.kilo.ai/api/gateway/models) and [OpenCode Zen model catalog](https://opencode.ai/zen/v1/models).
 
 ## Quick Start
 
@@ -30,6 +30,8 @@ echo "hello" | agent --model kilo/nemotron-3.5-lightning-free
 ```
 
 Kilo withdrew the free Nemotron 3 Ultra and Nemotron 3 Super (`nvidia/nemotron-3-super-120b-a12b:free`), the former default. `kilo/nemotron-3-super-free` and the bare `nemotron-3-super-free` are kept as a deprecated alias: they run on `kilo/nemotron-3.5-super-vl-free` and log a warning naming the replacement. Switch to `kilo/nemotron-3.5-super-vl-free` to silence it. See [issue #335](https://github.com/link-assistant/agent/issues/335).
+
+The withdrawn `kilo/nemotron-3-ultra-free` and `nemotron-3-ultra-free` aliases also route to `kilo/nemotron-3.5-super-vl-free` with a warning. Kilo marks the free route as eligible for training on prompts. Choose an appropriate provider before sending sensitive data.
 
 The default compaction cascade is:
 
@@ -115,5 +117,3 @@ locally. Its offline tests verify JavaScript/Rust parity.
 - [Kilo Gateway Documentation](docs/kilo.md)
 - [Kilo Privacy Policy](https://kilo.ai/privacy)
 - [OpenCode Zen Documentation](https://opencode.ai/docs/zen/)
-
-The withdrawn `kilo/nemotron-3-ultra-free` and `nemotron-3-ultra-free` aliases also route to `kilo/nemotron-3.5-super-vl-free` with a warning. Kilo marks the free route as eligible for training on prompts. Choose an appropriate provider before sending sensitive data.
