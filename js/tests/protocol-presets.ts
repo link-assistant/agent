@@ -170,13 +170,17 @@ test('Codex input mappings preserve controls, local images and generation option
         model: 'a/b',
         effort: 'low',
         outputSchema: { type: 'object' },
-        agentOptions: { temperature: 0, system: 'compact' },
+        agentOptions: {
+          temperature: 0,
+          system: 'compact',
+          completion: { maxOutputTokens: 256 },
+        },
       },
     })
   );
   expect(parsed.options).toMatchObject({
     model: { providerID: 'a', modelID: 'b' },
-    completion: { reasoningEffort: 'low' },
+    completion: { reasoningEffort: 'low', maxOutputTokens: 256 },
     structuredOutput: { format: 'json', schema: { type: 'object' } },
     temperature: 0,
     system: 'compact',

@@ -155,16 +155,21 @@ function normalize(frame, line, format) {
       ? { providerID, modelID: rest.join('/') }
       : { modelID: providerID };
   }
-  if (data.outputSchema !== undefined) {
-    options.structuredOutput = { format: 'json', schema: data.outputSchema };
+  if (options.outputSchema !== undefined) {
+    options.structuredOutput = { format: 'json', schema: options.outputSchema };
   }
-  const reasoningEffort = data.reasoningEffort ?? data.effort;
-  if (reasoningEffort || data.maxOutputTokens !== undefined) {
+  const reasoningEffort = options.reasoningEffort ?? options.effort;
+  if (
+    reasoningEffort ||
+    options.maxOutputTokens !== undefined ||
+    (data.completion && data.agentOptions?.completion)
+  ) {
     options.completion = {
       ...data.completion,
+      ...options.completion,
       ...(reasoningEffort && { reasoningEffort }),
-      ...(data.maxOutputTokens !== undefined && {
-        maxOutputTokens: data.maxOutputTokens,
+      ...(options.maxOutputTokens !== undefined && {
+        maxOutputTokens: options.maxOutputTokens,
       }),
     };
   }
