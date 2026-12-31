@@ -919,10 +919,10 @@ async function main() {
         setLinoOutput(argv.outputFormat === 'lino');
 
         // OpenCode's explicit run --format json emits one record per line.
-        if (
-          argv['compact-json'] === true ||
-          (argv._[0] === 'run' && argv.outputFormat === 'json')
-        ) {
+        if (argv._[0] === 'run' && argv.outputFormat === 'json') {
+          argv['compact-json'] = true;
+        }
+        if (argv['compact-json'] === true) {
           config.compactJson = true;
         }
         const isCompact = config.compactJson;

@@ -473,3 +473,17 @@ for (const format of ['json', 'lino', 'stream-json']) {
     ).toEqual(answers);
   }, 30000);
 }
+
+test('run --format json keeps session resume errors on one line (#356)', async () => {
+  const run = await runGateway({
+    args: ['run', '--format', 'json', '--resume', 'ses_invalid356', 'Hello'],
+    responses: [],
+  });
+  expect(run.status, run.context).toBe(1);
+  const errors = run.stderr.trim().split(/\r?\n/);
+  expect(errors).toHaveLength(1);
+  expect(JSON.parse(errors[0])).toMatchObject({
+    type: 'error',
+    errorType: 'SessionNotFound',
+  });
+}, 30000);
