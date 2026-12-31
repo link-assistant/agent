@@ -11,16 +11,14 @@ describe('free model HTTP requests (#327)', () => {
     expect(result.exitCode, context).toBe(0);
     expect(result.requests.some((request) => request.stream)).toBe(true);
     expect(result.requests.some((request) => !request.stream)).toBe(true);
-    expect(DEFAULT_GATEWAY_MODEL).toBe(
-      'nvidia/nemotron-3-ultra-550b-a55b:free'
-    );
+    expect(DEFAULT_GATEWAY_MODEL).toBe('nvidia/nemotron-3.5-super-vl:free');
     expect(new Set(result.requests.map((request) => request.model))).toEqual(
       new Set([DEFAULT_GATEWAY_MODEL])
     );
     expect(context).not.toContain('title API call failed');
     expect(result.stdout).toContain('hello');
   }, 60000);
-  test('deprecated kilo/nemotron-3-super-free runs on Ultra with a warning (#335)', async () => {
+  test('deprecated kilo/nemotron-3-super-free runs on 3.5 Super VL with a warning (#335)', async () => {
     const result = await runMockTurn('kilo', {
       args: ['--model', 'kilo/nemotron-3-super-free'],
     });
@@ -28,7 +26,7 @@ describe('free model HTTP requests (#327)', () => {
     expect(result.exitCode, context).toBe(0);
     expect(result.requests.length).toBeGreaterThan(0);
     expect(new Set(result.requests.map((request) => request.model))).toEqual(
-      new Set(['nvidia/nemotron-3-ultra-550b-a55b:free'])
+      new Set(['nvidia/nemotron-3.5-super-vl:free'])
     );
     expect(context).not.toContain('nvidia/nemotron-3-super-120b-a12b:free');
     const warnings = result.stdout
@@ -43,7 +41,7 @@ describe('free model HTTP requests (#327)', () => {
       );
     // The warning is logged once per alias and process.
     expect(warnings.length, JSON.stringify(warnings)).toBe(1);
-    expect(warnings[0].replacement).toBe('kilo/nemotron-3-ultra-free');
+    expect(warnings[0].replacement).toBe('kilo/nemotron-3.5-super-vl-free');
     expect(result.stdout).toContain('hello');
   }, 60000);
   test('Zen FreeTierError makes one request and exits with the client restriction', async () => {

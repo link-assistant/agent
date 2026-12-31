@@ -1,8 +1,8 @@
 # Free Models
 
-The agent's default is **Nemotron 3 Ultra on Kilo Gateway**. For reliable gateway access, run `agent auth login` and select Kilo Gateway, or set `KILO_API_KEY`. Anonymous access is subject to gateway restrictions.
+The agent's default is **Nemotron 3.5 Super VL on Kilo Gateway**. For reliable gateway access, run `agent auth login` and select Kilo Gateway, or set `KILO_API_KEY`. Anonymous access is subject to gateway restrictions.
 
-> **Last checked:** October 12, 2026 against the [Kilo model catalog](https://api.kilo.ai/api/gateway/models) and [OpenCode Zen model catalog](https://opencode.ai/zen/v1/models).
+> **Last checked:** December 31, 2026 against the [Kilo model catalog](https://api.kilo.ai/api/gateway/models) and [OpenCode Zen model catalog](https://opencode.ai/zen/v1/models).
 
 ## Quick Start
 
@@ -10,7 +10,7 @@ The agent's default is **Nemotron 3 Ultra on Kilo Gateway**. For reliable gatewa
 agent auth login # Select Kilo Gateway
 # Or: export KILO_API_KEY=your_api_key_here
 echo "hello" | agent
-echo "hello" | agent --model kilo/nemotron-3-ultra-free
+echo "hello" | agent --model kilo/nemotron-3.5-super-vl-free
 ```
 
 ## Kilo Gateway Free Models
@@ -19,25 +19,27 @@ These are the maintained built-in aliases. The gateway may offer additional mode
 
 | Model                          | Agent model ID                     | Gateway ID                               | Context   | Agent output limit |
 | ------------------------------ | ---------------------------------- | ---------------------------------------- | --------- | ------------------ |
-| **Nemotron 3 Ultra (default)** | `kilo/nemotron-3-ultra-free`       | `nvidia/nemotron-3-ultra-550b-a55b:free` | 1,000,000 | 65,536             |
+| **Nemotron 3.5 Super VL (default)** | `kilo/nemotron-3.5-super-vl-free`       | `nvidia/nemotron-3.5-super-vl:free` | 1,000,000 | 131,072             |
 | Nemotron 3.5 Lightning         | `kilo/nemotron-3.5-lightning-free` | `nvidia/nemotron-3.5-lightning:free`     | 1,000,000 | 65,536             |
 
 Both support reasoning and tool calls with zero input/output cost.
 
 ```bash
-echo "hello" | agent --model kilo/nemotron-3-ultra-free
+echo "hello" | agent --model kilo/nemotron-3.5-super-vl-free
 echo "hello" | agent --model kilo/nemotron-3.5-lightning-free
 ```
 
-Kilo withdrew Nemotron 3 Super (`nvidia/nemotron-3-super-120b-a12b:free`), the former default. `kilo/nemotron-3-super-free` and the bare `nemotron-3-super-free` are kept as a deprecated alias: they run on `kilo/nemotron-3-ultra-free` and log a warning naming the replacement. Switch to `kilo/nemotron-3-ultra-free` to silence it. See [issue #335](https://github.com/link-assistant/agent/issues/335).
+Kilo withdrew the free Nemotron 3 Ultra and Nemotron 3 Super (`nvidia/nemotron-3-super-120b-a12b:free`), the former default. `kilo/nemotron-3-super-free` and the bare `nemotron-3-super-free` are kept as a deprecated alias: they run on `kilo/nemotron-3.5-super-vl-free` and log a warning naming the replacement. Switch to `kilo/nemotron-3.5-super-vl-free` to silence it. See [issue #335](https://github.com/link-assistant/agent/issues/335).
+
+The withdrawn `kilo/nemotron-3-ultra-free` and `nemotron-3-ultra-free` aliases also route to `kilo/nemotron-3.5-super-vl-free` with a warning. Kilo marks the free route as eligible for training on prompts. Choose an appropriate provider before sending sensitive data.
 
 The default compaction cascade is:
 
 ```text
-(kilo/nemotron-3-ultra-free kilo/nemotron-3.5-lightning-free same)
+(kilo/nemotron-3.5-super-vl-free kilo/nemotron-3.5-lightning-free same)
 ```
 
-Session titles and summaries use the resolved compaction model, falling back to the session model if it cannot be loaded. The default single compaction model is also `kilo/nemotron-3-ultra-free`. Explicit `--model` runs on other providers inherit that provider for secondary calls; explicitly configured compaction models remain authoritative. See [issue #307](https://github.com/link-assistant/agent/issues/307).
+Session titles and summaries use the resolved compaction model, falling back to the session model if it cannot be loaded. The default single compaction model is also `kilo/nemotron-3.5-super-vl-free`. Explicit `--model` runs on other providers inherit that provider for secondary calls; explicitly configured compaction models remain authoritative. See [issue #307](https://github.com/link-assistant/agent/issues/307).
 
 ## OpenCode Zen Free Tier
 
@@ -85,13 +87,13 @@ models.dev marks 593 models across 80 providers as free (October 22, 2026). Many
 The following former built-ins have been removed rather than silently remapped to a different model:
 
 - Zen: `nemotron-3-super-free`, `nemotron-3-ultra-free`, `minimax-m2.5-free`, `hy3-preview-free`, `ling-2.6-flash-free`.
-- Kilo: `nemotron-3-super-free` (kept as a deprecated alias of `nemotron-3-ultra-free`, see above), `glm-5-free`, `glm-4.5-air-free`, `minimax-m2.5-free`, `giga-potato-free`, `trinity-large-preview`, `deepseek-r1-free`.
+- Kilo: `nemotron-3-ultra-free`, `nemotron-3-super-free` (kept as a deprecated alias of `nemotron-3.5-super-vl-free`, see above), `glm-5-free`, `glm-4.5-air-free`, `minimax-m2.5-free`, `giga-potato-free`, `trinity-large-preview`, `deepseek-r1-free`.
 
 Earlier withdrawals include Zen's `qwen3.6-plus-free`, `kimi-k2.5-free`, `grok-code`, `minimax-m2.1-free`, and `glm-4.7-free`. `opencode/gpt-5-nano` appears in today's catalog but is no longer advertised as a free compaction default. Availability alone does not establish free pricing.
 
 ## Model Routing and Drift Checks
 
-The short names `nemotron-3-ultra-free` and `nemotron-3.5-lightning-free` resolve to Kilo; the deprecated `nemotron-3-super-free` resolves to `kilo/nemotron-3-ultra-free` with a warning. An explicit provider prefix selects that provider.
+The short names `nemotron-3.5-super-vl-free` and `nemotron-3.5-lightning-free` resolve to Kilo; the deprecated `nemotron-3-super-free` resolves to `kilo/nemotron-3.5-super-vl-free` with a warning. An explicit provider prefix selects that provider.
 
 ```bash
 cd js

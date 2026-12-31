@@ -379,6 +379,7 @@ export namespace Provider {
     // load custom
     for (const [providerID, fn] of Object.entries(CUSTOM_LOADERS)) {
       if (disabled.has(providerID)) continue;
+      if (!database[providerID]) continue;
       const result = await fn(database[providerID]);
       if (result && (result.autoload || providers[providerID])) {
         mergeProvider(
@@ -851,7 +852,7 @@ export namespace Provider {
     'big-pickle',
     'gpt-5-nano',
     'nemotron-3.5-lightning-free',
-    'nemotron-3-ultra-free',
+    'nemotron-3.5-super-vl-free',
     'gpt-5',
     'claude-sonnet-4',
     'gemini-3-pro',
@@ -1033,9 +1034,9 @@ export namespace Provider {
    * or a clear error explaining why it's not available.
    *
    * Examples:
-   * - "kilo/nemotron-3-ultra-free" -> { providerID: "kilo", modelID: "nemotron-3-ultra-free" }
-   * - "nemotron-3-ultra-free" -> { providerID: "kilo", modelID: "nemotron-3-ultra-free" } (resolved)
-   * - "nemotron-3-super-free" -> { providerID: "kilo", modelID: "nemotron-3-ultra-free" } (deprecated alias, warns)
+   * - "kilo/nemotron-3.5-super-vl-free" -> { providerID: "kilo", modelID: "nemotron-3.5-super-vl-free" }
+   * - "nemotron-3.5-super-vl-free" -> { providerID: "kilo", modelID: "nemotron-3.5-super-vl-free" } (resolved)
+   * - "nemotron-3-super-free" -> { providerID: "kilo", modelID: "nemotron-3.5-super-vl-free" } (deprecated alias, warns)
    * - "big-pickle" -> { providerID: "opencode", modelID: "big-pickle" } (resolved)
    * - "nonexistent-model" -> throws ModelNotFoundError
    *
@@ -1096,7 +1097,7 @@ export namespace Provider {
    * When one provider hits rate limits, the system can try an alternative.
    *
    * Note: This is only used for models without explicit provider specification.
-   * If user specifies "kilo/nemotron-3-ultra-free", no fallback will occur.
+   * If user specifies "kilo/nemotron-3.5-super-vl-free", no fallback will occur.
    */
   const SHARED_FREE_MODELS: Record<string, string[]> = {
     'nemotron-3.5-lightning-free': ['kilo', 'opencode'],
@@ -1107,7 +1108,7 @@ export namespace Provider {
    * This function returns a list of alternative providers that offer the same model.
    *
    * Note: This only returns alternatives for models without explicit provider specification.
-   * If the original request had an explicit provider (like "kilo/nemotron-3-ultra-free"), this returns empty array.
+   * If the original request had an explicit provider (like "kilo/nemotron-3.5-super-vl-free"), this returns empty array.
    *
    * @param modelID - The model ID to find alternatives for
    * @param failedProviderID - The provider that failed

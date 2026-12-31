@@ -1,0 +1,33 @@
+title:	Make fresh extraction of codex, opencode and pi agentic cores
+state:	OPEN
+author:	konard (Konstantin Diachenko)
+labels:	documentation, enhancement
+comments:	0
+assignees:
+projects:
+milestone:
+issue-type:	Feature
+parent:
+sub-issues:
+sub-issues-completed:
+blocked-by:
+blocking:
+number:	344
+--
+ and go towards merging of features from both OpenCode and Codex, while still supporting both their protocols
+
+We focus on latest reliability fixes from both OpenCode, Codex and Pi, so all tools we have will actually be perfectly stable and reliable. So we use their source code to check all the best practices, so we ensure our memory controlled in the perfect way - no memory leaks. Our tools cover all edge cases and easy to use by agents. System prompts are minimal and easy to replace, configure and so on. Our agent must be as efficient as possible.
+
+We also keep default set of tools tailored for no TUI, with presets current tools as default, OpenCode, Codex and Pi defaults tools as separate configurable presets. Yet we don't add support for TUI or TUI tools from any of these projects, so our focused scope is preserved.
+
+Protocols for output also for OpenCode, Codex, Pi as preset, yet default we keep current format, we also should have our own unified standard in style of OpenCode and Codex as a base, in both JSON and LinksNotation.
+
+So the output may be OpenCode, Codex, Pi agents like only (matching also the input/output data), or unified, for all active features, based on their output/input standard. So in unified model with our OpenCode like protocol (default) we do protocol similar to OpenCode input/output standard but support exactly all additional input and output fields and features, so unified full input/output should also be supported on top of Codes and Pi agents standards.
+
+We must fully support streaming input and output for all of them, even if original agents don't support that.
+
+Everything must be configurable and easy to use for the user.
+
+We need to collect data related about the issue to this repository, make sure we compile that data to `./dev/log/issues/{i-id}/pulls/{p-id}` folder, and use it to do deep case study analysis (also make sure to search online for additional facts and data), list of each and all requirements from the issue, and propose possible solutions and solution plans for each requirement (we should also check known existing components/libraries online, that solve similar problem or can help in solutions).
+
+Please plan and execute everything in this single pull request and a single working session, you have unlimited time and context, as context auto-compacts and you can continue indefinitely, until each and every requirement fully addressed, and everything is totally done.

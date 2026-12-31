@@ -1,0 +1,5 @@
+lino-objects-codec 1.3.6 A library to encode/decode objects to/from links notation git+https://github.com/link-foundation/lino-objects-codec.git
+command-stream 4.1.0 Modern $ shell utility library with streaming, async iteration, and EventEmitter support, optimized for Bun runtime git+https://github.com/link-foundation/command-stream.git
+@openai/codex-sdk 0.180.0 TypeScript SDK for Codex APIs. git+https://github.com/openai/codex.git
+@earendil-works/pi-agent-core 1.12.0 General-purpose agent with transport abstraction, state management, and attachment support git+https://github.com/earendil-works/pi.git
+@opencode-ai/sdk 1.19.6

@@ -16,17 +16,29 @@ export async function readBounded(
   }
   if (!response.body) return Buffer.alloc(0);
   const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
+  // Bound allocation even for millions of tiny chunks or a misleading length.
+  let body = Buffer.allocUnsafe(Math.min(max, length > 0 ? length : 65536));
   let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel().catch(() => {});
-      throw tooLarge();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return body.subarray(0, size);
+      const end = size + value.byteLength;
+      if (end > max) {
+        await reader.cancel().catch(() => {});
+        throw tooLarge();
+      }
+      if (end > body.length) {
+        const next = Buffer.allocUnsafe(
+          Math.min(max, Math.max(end, 2 * body.length))
+        );
+        body.copy(next, 0, 0, size);
+        body = next;
+      }
+      body.set(value, size);
+      size = end;
     }
-    chunks.push(value);
+  } finally {
+    reader.releaseLock();
   }
-  return Buffer.concat(chunks, size);
 }

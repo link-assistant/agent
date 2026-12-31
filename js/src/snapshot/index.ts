@@ -1,4 +1,5 @@
-import { $ } from 'bun';
+import { traceStream } from '../cli/stream-trace';
+import { lines } from '../util/lines';
 import path from 'path';
 import fs from 'fs/promises';
 import { Log } from '../util/log';
@@ -10,55 +11,70 @@ import { Instance } from '../project/instance';
 export namespace Snapshot {
   const log = Log.create({ service: 'snapshot' });
 
+  // Bun Shell duplicates the CLI's stdin for every command. A snapshot
+  // must never compete with a live prompt or approval pipe on Windows.
+  function spawnGit(args: string[], cwd: string, snapshot = true) {
+    const repo = snapshot
+      ? ['--git-dir', gitdir(), '--work-tree', Instance.worktree]
+      : [];
+    traceStream('snapshot.spawn');
+    return Bun.spawn(['git', ...repo, ...args], {
+      cwd,
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+  }
+
+  async function runGit(
+    args: string[],
+    cwd = Instance.worktree,
+    snapshot = true
+  ) {
+    const proc = spawnGit(args, cwd, snapshot);
+    const [exitCode, stdout, stderr] = await Promise.all([
+      proc.exited,
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+    ]);
+    traceStream('snapshot.exit');
+    return { exitCode, stdout, stderr };
+  }
+
+  const add = () => runGit(['add', '.'], Instance.directory);
+  const noCrlf = ['-c', 'core.autocrlf=false'];
+
   export async function track() {
     if (Instance.project.vcs !== 'git') return;
     const cfg = await Config.get();
     if (cfg.snapshot === false) return;
     const git = gitdir();
     if (await fs.mkdir(git, { recursive: true })) {
-      await $`git init`
-        .env({
-          ...process.env,
-          GIT_DIR: git,
-          GIT_WORK_TREE: Instance.worktree,
-        })
-        .quiet()
-        .nothrow();
-      // Configure git to not convert line endings on Windows
-      await $`git --git-dir ${git} config core.autocrlf false`
-        .quiet()
-        .nothrow();
+      await runGit(['init']);
+      await runGit(['config', 'core.autocrlf', 'false']);
       log.info(() => ({ message: 'initialized' }));
     }
-    const objects =
-      await $`git rev-parse --path-format=absolute --git-path objects`
-        .quiet()
-        .cwd(Instance.worktree)
-        .nothrow();
+    const objects = await runGit(
+      ['rev-parse', '--path-format=absolute', '--git-path', 'objects'],
+      Instance.worktree,
+      false
+    );
     if (objects.exitCode === 0) {
       const info = path.join(git, 'objects', 'info');
       await fs.mkdir(info, { recursive: true });
       await fs.writeFile(
         path.join(info, 'alternates'),
-        `${objects.text().trim()}\n`
+        `${objects.stdout.trim()}\n`
       );
     } else {
       log.warn(() => ({
         message: 'failed to resolve repository objects',
         exitCode: objects.exitCode,
-        stderr: objects.stderr.toString(),
+        stderr: objects.stderr,
       }));
     }
-    await $`git --git-dir ${git} --work-tree ${Instance.worktree} add .`
-      .quiet()
-      .cwd(Instance.directory)
-      .nothrow();
-    const hash =
-      await $`git --git-dir ${git} --work-tree ${Instance.worktree} write-tree`
-        .quiet()
-        .cwd(Instance.directory)
-        .nothrow()
-        .text();
+    await add();
+    const { stdout: hash } = await runGit(['write-tree'], Instance.directory);
     log.info(() => ({
       message: 'tracking',
       hash,
@@ -75,16 +91,11 @@ export namespace Snapshot {
   export type Patch = z.infer<typeof Patch>;
 
   export async function patch(hash: string): Promise<Patch> {
-    const git = gitdir();
-    await $`git --git-dir ${git} --work-tree ${Instance.worktree} add .`
-      .quiet()
-      .cwd(Instance.directory)
-      .nothrow();
-    const result =
-      await $`git -c core.autocrlf=false --git-dir ${git} --work-tree ${Instance.worktree} diff --name-only ${hash} -- .`
-        .quiet()
-        .cwd(Instance.directory)
-        .nothrow();
+    await add();
+    const result = await runGit(
+      [...noCrlf, 'diff', '--name-only', hash, '--', '.'],
+      Instance.directory
+    );
 
     // If git diff fails, return empty patch
     if (result.exitCode !== 0) {
@@ -96,7 +107,7 @@ export namespace Snapshot {
       return { hash, files: [] };
     }
 
-    const files = result.text();
+    const files = result.stdout;
     return {
       hash,
       files: files
@@ -110,44 +121,37 @@ export namespace Snapshot {
 
   export async function restore(snapshot: string) {
     log.info(() => ({ message: 'restore', commit: snapshot }));
-    const git = gitdir();
-    const result =
-      await $`git --git-dir ${git} --work-tree ${Instance.worktree} read-tree ${snapshot} && git --git-dir ${git} --work-tree ${Instance.worktree} checkout-index -a -f`
-        .quiet()
-        .cwd(Instance.worktree)
-        .nothrow();
+    let result = await runGit(['read-tree', snapshot]);
+    if (result.exitCode === 0)
+      result = await runGit(['checkout-index', '-a', '-f']);
 
     if (result.exitCode !== 0) {
       log.error(() => ({
         message: 'failed to restore snapshot',
         snapshot,
         exitCode: result.exitCode,
-        stderr: result.stderr.toString(),
-        stdout: result.stdout.toString(),
+        stderr: result.stderr,
+        stdout: result.stdout,
       }));
     }
   }
 
   export async function revert(patches: Patch[]) {
     const files = new Set<string>();
-    const git = gitdir();
     for (const item of patches) {
       for (const file of item.files) {
         if (files.has(file)) continue;
         log.info(() => ({ message: 'reverting', file, hash: item.hash }));
-        const result =
-          await $`git --git-dir ${git} --work-tree ${Instance.worktree} checkout ${item.hash} -- ${file}`
-            .quiet()
-            .cwd(Instance.worktree)
-            .nothrow();
+        const result = await runGit(['checkout', item.hash, '--', file]);
         if (result.exitCode !== 0) {
           const relativePath = path.relative(Instance.worktree, file);
-          const checkTree =
-            await $`git --git-dir ${git} --work-tree ${Instance.worktree} ls-tree ${item.hash} -- ${relativePath}`
-              .quiet()
-              .cwd(Instance.worktree)
-              .nothrow();
-          if (checkTree.exitCode === 0 && checkTree.text().trim()) {
+          const checkTree = await runGit([
+            'ls-tree',
+            item.hash,
+            '--',
+            relativePath,
+          ]);
+          if (checkTree.exitCode === 0 && checkTree.stdout.trim()) {
             log.info(() => ({
               message: 'file existed in snapshot but checkout failed, keeping',
               file,
@@ -166,29 +170,21 @@ export namespace Snapshot {
   }
 
   export async function diff(hash: string) {
-    const git = gitdir();
-    await $`git --git-dir ${git} --work-tree ${Instance.worktree} add .`
-      .quiet()
-      .cwd(Instance.directory)
-      .nothrow();
-    const result =
-      await $`git -c core.autocrlf=false --git-dir ${git} --work-tree ${Instance.worktree} diff ${hash} -- .`
-        .quiet()
-        .cwd(Instance.worktree)
-        .nothrow();
+    await add();
+    const result = await runGit([...noCrlf, 'diff', hash, '--', '.']);
 
     if (result.exitCode !== 0) {
       log.warn(() => ({
         message: 'failed to get diff',
         hash,
         exitCode: result.exitCode,
-        stderr: result.stderr.toString(),
-        stdout: result.stdout.toString(),
+        stderr: result.stderr,
+        stdout: result.stdout,
       }));
       return '';
     }
 
-    return result.text().trim();
+    return result.stdout.trim();
   }
 
   export const FileDiff = z
@@ -207,37 +203,37 @@ export namespace Snapshot {
     from: string,
     to: string
   ): Promise<FileDiff[]> {
-    const git = gitdir();
     const result: FileDiff[] = [];
-    for await (const line of $`git -c core.autocrlf=false --git-dir ${git} --work-tree ${Instance.worktree} diff --no-renames --numstat ${from} ${to} -- .`
-      .quiet()
-      .cwd(Instance.directory)
-      .nothrow()
-      .lines()) {
-      if (!line) continue;
-      const [additions, deletions, file] = line.split('\t');
-      const isBinaryFile = additions === '-' && deletions === '-';
-      const before = isBinaryFile
-        ? ''
-        : await $`git -c core.autocrlf=false --git-dir ${git} --work-tree ${Instance.worktree} show ${from}:${file}`
-            .quiet()
-            .nothrow()
-            .text();
-      const after = isBinaryFile
-        ? ''
-        : await $`git -c core.autocrlf=false --git-dir ${git} --work-tree ${Instance.worktree} show ${to}:${file}`
-            .quiet()
-            .nothrow()
-            .text();
-      result.push({
-        file,
-        before,
-        after,
-        additions: parseInt(additions),
-        deletions: parseInt(deletions),
-      });
+    const proc = spawnGit(
+      [...noCrlf, 'diff', '--no-renames', '--numstat', from, to, '--', '.'],
+      Instance.directory
+    );
+    const stderr = proc.stderr.pipeTo(new WritableStream()).catch(() => {});
+    try {
+      for await (const line of lines(proc.stdout)) {
+        if (!line) continue;
+        const [additions, deletions, file] = line.split('\t');
+        const isBinaryFile = additions === '-' && deletions === '-';
+        const show = async (hash: string) =>
+          isBinaryFile
+            ? ''
+            : (await runGit([...noCrlf, 'show', hash + ':' + file])).stdout;
+        const before = await show(from);
+        const after = await show(to);
+        result.push({
+          file,
+          before,
+          after,
+          additions: parseInt(additions),
+          deletions: parseInt(deletions),
+        });
+      }
+      await proc.exited;
+      return result;
+    } finally {
+      if (proc.exitCode === null) proc.kill();
+      await Promise.all([stderr, proc.exited]);
     }
-    return result;
   }
 
   function gitdir() {

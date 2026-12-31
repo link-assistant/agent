@@ -1,3 +1,4 @@
+import { config } from '../config/config';
 import { Global } from '../global';
 import { Log } from '../util/log';
 import { createVerboseFetch } from '../util/verbose-fetch';
@@ -133,6 +134,17 @@ export namespace ModelsDev {
    */
   export async function get() {
     const file = Bun.file(filepath);
+
+    // An explicit local catalogue is authoritative, including in offline tests.
+    const local = Bun.env.MODELS_DEV_API_JSON;
+    if (local && (await Bun.file(local).exists())) {
+      return (await Bun.file(local).json()) as Record<string, Provider>;
+    }
+    if (config.dryRun) {
+      // The echo provider is registered locally. A cold cache must not turn
+      // an offline dry run into two network requests.
+      return (await file.json().catch(() => ({}))) as Record<string, Provider>;
+    }
 
     // Check if cache exists and get its modification time
     const exists = await file.exists();

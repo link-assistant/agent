@@ -268,6 +268,10 @@ export function createEventHandler(
       const outputStream =
         event.type === 'error' ? process.stderr : process.stdout;
       if (standard === 'claude') {
+        if (event.type === 'session_idle') {
+          emittedToolUseIds.clear();
+          emittedToolResultIds.clear();
+        }
         const claudeEvent = convertOpenCodeToClaude(event, startTime, model);
         if (claudeEvent) {
           if (claudeEvent.type === 'tool_use' && claudeEvent.tool_use_id) {

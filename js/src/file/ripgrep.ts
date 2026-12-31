@@ -271,6 +271,7 @@ export namespace Ripgrep {
 
     const proc = Bun.spawn(args, {
       cwd: input.cwd,
+      stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'ignore',
       maxBuffer: 1024 * 1024 * 20,

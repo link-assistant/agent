@@ -1,3 +1,4 @@
+import { writeAuxiliary } from '../json-standard/wire';
 /**
  * CLI Output Module
  *
@@ -130,6 +131,7 @@ export function formatJson(message: OutputMessage, compact?: boolean): string {
  * @param compact - Override the global compact setting
  */
 export function writeStdout(message: OutputMessage, compact?: boolean): void {
+  if (writeAuxiliary(message)) return;
   const json = formatJson(message, compact);
   process.stdout.write(formatEventLine(json + EOL));
 }
@@ -140,6 +142,7 @@ export function writeStdout(message: OutputMessage, compact?: boolean): void {
  * @param compact - Override the global compact setting
  */
 export function writeStderr(message: OutputMessage, compact?: boolean): void {
+  if (writeAuxiliary(message, true)) return;
   const json = formatJson(message, compact);
   process.stderr.write(json + EOL);
 }

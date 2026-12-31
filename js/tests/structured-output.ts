@@ -70,6 +70,7 @@ async function runGateway({
   native = false,
   tools = true,
   continued = false,
+  stdin,
   serverMode = false,
   schemaFile,
 }: {
@@ -78,6 +79,7 @@ async function runGateway({
   native?: boolean;
   tools?: boolean;
   continued?: boolean;
+  stdin?: string;
   serverMode?: boolean;
   schemaFile?: string;
 }) {
@@ -118,16 +120,18 @@ async function runGateway({
         '--no-generate-title',
         '--no-retry-on-rate-limits',
         ...(serverMode ? [] : ['--no-server']),
-        ...(continued
+        ...(continued || stdin
           ? ['--no-auto-merge-queued-messages']
           : args[0] === 'run'
             ? []
             : ['--prompt', 'Give a verdict']),
       ],
       cwd: directory,
-      stdin: continued
-        ? new TextEncoder().encode('Give a verdict\nGive another verdict\n')
-        : 'ignore',
+      stdin: stdin
+        ? new TextEncoder().encode(stdin)
+        : continued
+          ? new TextEncoder().encode('Give a verdict\nGive another verdict\n')
+          : 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',
       env: {
@@ -487,3 +491,115 @@ test('run --format json keeps session resume errors on one line (#356)', async (
     errorType: 'SessionNotFound',
   });
 }, 30000);
+
+test('headless Pi tools reach the provider and recover from a failed read in a single Codex turn', async () => {
+  const run = await runGateway({
+    args: ['--protocol', 'unified-codex', '--tool-preset', 'pi'],
+    responses: [
+      replyTool('read', '{"path":"missing.txt"}'),
+      replyText('Recovered'),
+    ],
+  });
+  expect(run.status, run.context).toBe(0);
+  const first = run.requests[0];
+  expect(first.tools.map((t) => t.function.name).sort()).toEqual([
+    'bash',
+    'edit',
+    'read',
+    'write',
+  ]);
+  expect(first.messages[0]).toEqual({
+    role: 'system',
+    content:
+      'Complete the user task using the available tools. Verify changes and report the result concisely.',
+  });
+  expect(run.requests).toHaveLength(2);
+  expect(run.events.filter((e) => e.type === 'turn.completed')).toHaveLength(1);
+  const events = run.events.map((e) => e.agent ?? e);
+  expect(
+    events.find((e) => e.type === 'tool_use' && e.part.state.status === 'error')
+      .part.tool
+  ).toBe('read');
+  expect(
+    events
+      .filter((e) => e.type === 'tool_delta')
+      .map((e) => e.delta)
+      .join('')
+  ).toBe('{"path":"missing.txt"}');
+  expect(events.find((e) => e.type === 'text').part.text).toBe('Recovered');
+}, 20000);
+
+test('read-only Codex tools and an explicit system override work with a Pi projection', async () => {
+  const run = await runGateway({
+    args: [
+      '--protocol',
+      'unified-pi',
+      '--tool-preset',
+      'codex',
+      '--read-only',
+      '--system-message',
+      'Focus.',
+      '--append-system-message',
+      'Verify.',
+    ],
+    responses: [
+      streamReply(
+        [{ reasoning_content: 'Think' }, { content: 'Done' }],
+        'stop'
+      ),
+    ],
+  });
+  expect(run.status, run.context).toBe(0);
+  const first = run.requests[0];
+  expect(first.tools.map((t) => t.function.name).sort()).toEqual([
+    'update_plan',
+    'view_image',
+    'web_search',
+  ]);
+  expect(first.messages[0]).toEqual({
+    role: 'system',
+    content: 'Focus.\nVerify.',
+  });
+  expect(run.events.filter((e) => e.agent?.type === 'reasoning')).toHaveLength(
+    1
+  );
+  expect(run.events.at(-1).messages.at(-1).content).toEqual([
+    { type: 'thinking', thinking: 'Think' },
+    { type: 'text', text: 'Done' },
+  ]);
+}, 20000);
+
+test('unified prompt parts deliver text data URLs and per-frame options to the model', async () => {
+  const run = await runGateway({
+    args: ['--protocol', 'unified-codex'],
+    stdin: JSON.stringify({
+      method: 'turn/start',
+      params: {
+        input: [
+          { type: 'text', text: 'Check inputs' },
+          {
+            type: 'file',
+            mime: 'text/plain',
+            url: 'data:text/plain;base64,Zmlyc3Q=',
+          },
+          {
+            type: 'file',
+            mime: 'text/plain',
+            url: 'data:text/plain,next%20line',
+          },
+        ],
+        agentOptions: { system: 'short', tools: { bash: false } },
+      },
+    }),
+    responses: [replyText('ok')],
+  });
+  expect(run.status, run.context).toBe(0);
+  const request = run.requests[0];
+  const contents = JSON.stringify(request.messages);
+  expect(contents).toContain('first');
+  expect(contents).toContain('next line');
+  expect(contents).toContain('short');
+  expect(request.tools.some((tool: any) => tool.function.name === 'bash')).toBe(
+    false
+  );
+});

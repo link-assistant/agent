@@ -1,5 +1,5 @@
 import path from 'path';
-import { formatEventLine } from '../cli/event-format';
+import { writeDiagnostic } from '../json-standard/wire';
 import fs from 'fs/promises';
 import { Global } from '../global';
 import z from 'zod';
@@ -147,7 +147,7 @@ export namespace Log {
     // Always write to stdout for JSON output consistency
     // Also write to file for debugging purposes
     write = async (msg: any) => {
-      process.stdout.write(formatEventLine(msg));
+      writeDiagnostic(msg);
       fileWrite(msg);
     };
   }
@@ -381,7 +381,7 @@ export namespace Log {
     if (isVerbose()) {
       jsonOutput = true;
       // Use stdout for verbose output (following Unix conventions)
-      write = (msg: any) => process.stdout.write(formatEventLine(msg));
+      write = (msg: any) => writeDiagnostic(msg);
       lazyLogInstance.level =
         levels.debug | levels.info | levels.warn | levels.error;
     } else {

@@ -1,3 +1,4 @@
+import { selectTools, capabilities, type ToolPreset } from './presets';
 import z from 'zod';
 import {
   formatDuplets,
@@ -23,11 +24,14 @@ const promptTemplates: Record<string, string> = {
   websearch: webSearchPrompt,
 };
 
-export async function buildToolCatalogue() {
+export async function buildToolCatalogue(preset: ToolPreset = 'current') {
   const links: Duplets = new Map([
     ['agent.tools', ['agent.tool-catalogue', 'agent.tool-catalogue.v1']],
   ]);
-  const tools = [...ToolRegistry.builtins(), MultiEditTool, PatchTool];
+  const tools =
+    preset === 'current'
+      ? [...ToolRegistry.builtins(), MultiEditTool, PatchTool]
+      : selectTools(preset, ToolRegistry.builtins());
 
   for (const tool of tools) {
     // The task schema is static. Its live description expands a project-local
@@ -47,13 +51,18 @@ export async function buildToolCatalogue() {
         : 'agent.tool.registered',
     ]);
     if (
-      ToolRegistry.READ_ONLY_DENIED_TOOLS.some((denied) => denied === tool.id)
+      ToolRegistry.READ_ONLY_DENIED_TOOLS.some(
+        (denied) => denied === (capabilities[tool.id] ?? tool.id)
+      )
     ) {
       links.set(`${id}.read-only`, ['agent.tool-read-only', 'agent.denied']);
     }
     links.set(`${id}.prompt-link`, [id, `${id}.prompt`]);
     links.set(`${id}.parameters-link`, [id, `${id}.parameters`]);
-    const prompt = promptTemplates[tool.id] ?? definition.description;
+    const prompt =
+      preset === 'pi'
+        ? definition.description
+        : (promptTemplates[tool.id] ?? definition.description);
     // Keep the published catalogue reproducible when Git checks out CRLF.
     writeValue(links, `${id}.prompt`, prompt.replaceAll('\r\n', '\n'));
     // The canonical schema describes inputs before provider-specific transforms.

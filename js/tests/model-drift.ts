@@ -27,7 +27,7 @@ describe('model drift checker (#327)', () => {
     expect(code).toBe(1);
     expect(stdout).toContain('"provider":"opencode"');
     expect(stdout).toContain('"provider":"kilo"');
-    expect(stderr).toContain('nvidia/nemotron-3-ultra-550b-a55b:free');
+    expect(stderr).toContain('nvidia/nemotron-3.5-super-vl:free');
     expect(stderr).toContain('nemotron-3.5-lightning-free');
   });
   test('compares gateway IDs, not the user-facing Kilo aliases', () => {
@@ -35,9 +35,9 @@ describe('model drift checker (#327)', () => {
       Object.values(Kilo.FREE_MODELS).map((model) => model.id)
     );
     expect(missingModels(Kilo.FREE_MODELS, live)).toEqual([]);
-    live.delete('nvidia/nemotron-3-ultra-550b-a55b:free');
+    live.delete('nvidia/nemotron-3.5-super-vl:free');
     expect(missingModels(Kilo.FREE_MODELS, live)).toEqual([
-      'nemotron-3-ultra-free -> nvidia/nemotron-3-ultra-550b-a55b:free',
+      'nemotron-3.5-super-vl-free -> nvidia/nemotron-3.5-super-vl:free',
     ]);
   });
   test('deprecated Kilo aliases are not catalog entries (#335)', async () => {
@@ -46,7 +46,7 @@ describe('model drift checker (#327)', () => {
       'nemotron-3-super-free'
     );
     expect(Kilo.DEPRECATED_ALIASES['nemotron-3-super-free']).toBe(
-      'nemotron-3-ultra-free'
+      'nemotron-3.5-super-vl-free'
     );
     // Every replacement is a built-in alias, so the drift check covers it.
     for (const target of Object.values(Kilo.DEPRECATED_ALIASES)) {

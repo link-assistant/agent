@@ -1,3 +1,4 @@
+import { traceStream } from '../cli/stream-trace';
 import { Log } from '../util/log';
 import path from 'path';
 import z from 'zod';
@@ -23,6 +24,7 @@ import { config, isVerbose } from '../config/config';
 import PROMPT_PLAN from '../session/prompt/plan.txt';
 import BUILD_SWITCH from '../session/prompt/build-switch.txt';
 import { mergeDeep, pipe } from 'remeda';
+import { capabilities } from '../tool/presets';
 import { ToolRegistry } from '../tool/registry';
 import { Wildcard } from '../util/wildcard';
 import { MCP } from '../mcp';
@@ -104,8 +106,10 @@ export async function resolveSystemPrompt(input: {
       return base;
     })()
   );
+  traceStream('system.environment');
   system.push(...(await SystemPrompt.environment()));
   system.push(...(await SystemPrompt.custom()));
+  traceStream('system.ready');
 
   // max 2 system prompt messages for caching purposes
   const [first, ...rest] = system;
@@ -147,6 +151,13 @@ export async function resolveTools(input: {
     input.model.modelID
   )) {
     if (Wildcard.all(item.id, enabledTools) === false) continue;
+    const capability = capabilities[item.id];
+    if (
+      config.toolPreset !== 'current' &&
+      capability &&
+      Wildcard.all(capability, enabledTools) === false
+    )
+      continue;
     const schema = ProviderTransform.schema(
       input.model.providerID,
       input.model.modelID,
@@ -286,6 +297,9 @@ export async function createUserMessage(input: PromptInput) {
         switch (url.protocol) {
           case 'data:':
             if (part.mime === 'text/plain') {
+              const comma = part.url.indexOf(',');
+              if (comma < 0) throw new Error('Invalid text data URL');
+              const data = part.url.slice(comma + 1);
               return [
                 {
                   id: partID(),
@@ -301,7 +315,9 @@ export async function createUserMessage(input: PromptInput) {
                   sessionID: input.sessionID,
                   type: 'text',
                   synthetic: true,
-                  text: Buffer.from(part.url, 'base64url').toString(),
+                  text: /;base64$/i.test(part.url.slice(0, comma))
+                    ? Buffer.from(data, 'base64').toString()
+                    : decodeURIComponent(data),
                 },
                 {
                   ...part,

@@ -7,7 +7,7 @@ import {
 } from '../src/config/defaults';
 
 const zen = await Bun.file('../experiments/issue-327/zen-models.json').json();
-const kilo = await Bun.file('../experiments/issue-327/kilo-models.json').json();
+const kilo = await Bun.file('../dev/log/issues/344/pulls/358/kilo.json').json();
 const proc = Bun.spawn({
   cmd: ['bun', '../experiments/issue-327/inspect-models.ts'],
   stdout: 'pipe',
@@ -35,25 +35,25 @@ const result = JSON.parse(
 );
 
 describe('served free models (#327)', () => {
-  test('default and compaction start with Kilo Nemotron 3 Ultra (#335)', () => {
-    expect(DEFAULT_MODEL).toBe('kilo/nemotron-3-ultra-free');
+  test('default and compaction start with Kilo Nemotron 3.5 Super VL (#335)', () => {
+    expect(DEFAULT_MODEL).toBe('kilo/nemotron-3.5-super-vl-free');
     expect(DEFAULT_COMPACTION_MODELS).toStartWith(
-      '(kilo/nemotron-3-ultra-free '
+      '(kilo/nemotron-3.5-super-vl-free '
     );
     expect(result.compaction.providerID).toBe('kilo');
-    expect(result.compaction.modelID).toBe('nemotron-3-ultra-free');
-    expect(result.kilo['nemotron-3-ultra-free'].limit).toEqual({
+    expect(result.compaction.modelID).toBe('nemotron-3.5-super-vl-free');
+    expect(result.kilo['nemotron-3.5-super-vl-free'].limit).toEqual({
       context: 1000000,
-      output: 65536,
+      output: 131072,
     });
   });
-  test('withdrawn Super alias is no longer listed but still resolves to Ultra (#335)', () => {
+  test('withdrawn Super alias is no longer listed but still resolves to 3.5 Super VL (#335)', () => {
     // The probe still asks for the old `nemotron-3-super-free` alias.
     expect(Object.keys(result.kilo)).not.toContain('nemotron-3-super-free');
-    expect(result.apiModel).toBe('nvidia/nemotron-3-ultra-550b-a55b:free');
+    expect(result.apiModel).toBe('nvidia/nemotron-3.5-super-vl:free');
     expect(result.short).toEqual({
       providerID: 'kilo',
-      modelID: 'nemotron-3-ultra-free',
+      modelID: 'nemotron-3.5-super-vl-free',
     });
   });
   test('all built-in Kilo IDs exist in the gateway snapshot', () => {
@@ -68,7 +68,7 @@ describe('served free models (#327)', () => {
     expect(Object.keys(result.zen).filter((id) => !ids.has(id))).toEqual([]);
   });
   test('auxiliary model selection uses a served Kilo model', () => {
-    expect(result.small).toBe('nemotron-3-ultra-free');
+    expect(result.small).toBe('nemotron-3.5-super-vl-free');
   });
 });
 

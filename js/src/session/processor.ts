@@ -261,8 +261,15 @@ export namespace SessionProcessor {
                   toolcalls[value.id] = part as MessageV2.ToolPart;
                   break;
 
-                case 'tool-input-delta':
+                case 'tool-input-delta': {
+                  const part = toolcalls[value.id];
+                  if (part && value.delta)
+                    await Bus.publish(MessageV2.Event.PartUpdated, {
+                      part,
+                      delta: value.delta,
+                    });
                   break;
+                }
 
                 case 'tool-input-end':
                   break;

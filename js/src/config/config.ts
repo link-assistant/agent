@@ -1,3 +1,4 @@
+import type { ToolPreset } from '../tool/presets';
 /**
  * Centralized agent configuration using makeConfig from lino-arguments.
  *
@@ -57,6 +58,7 @@ export interface AgentConfig {
   mcpMaxToolCallTimeout: number;
   verifyImagesAtReadTool: boolean;
   readOnly: boolean;
+  toolPreset: ToolPreset;
   disableTools: string;
   permissionMode: string;
   permission: string;
@@ -188,6 +190,8 @@ function defaultConfig(): AgentConfig {
     verifyImagesAtReadTool:
       getEnvStr('LINK_ASSISTANT_AGENT_VERIFY_IMAGES_AT_READ_TOOL') !== 'false',
     readOnly: truthyEnv('LINK_ASSISTANT_AGENT_READ_ONLY'),
+    toolPreset: (getEnvStr('LINK_ASSISTANT_AGENT_TOOL_PRESET') ??
+      'current') as ToolPreset,
     disableTools: getEnvStr('LINK_ASSISTANT_AGENT_DISABLE_TOOLS') ?? '',
     permissionMode: getEnvStr('LINK_ASSISTANT_AGENT_PERMISSION_MODE') ?? 'auto',
     permission: getEnvStr('LINK_ASSISTANT_AGENT_PERMISSION') ?? '',
@@ -338,6 +342,11 @@ function buildAgentConfigOptions({
         description:
           'Enforceable read-only / planning mode. Disables all filesystem-mutating and shell tools (bash, edit, write, multiedit, patch).',
         default: getenv('LINK_ASSISTANT_AGENT_READ_ONLY', false),
+      })
+      .option('tool-preset', {
+        type: 'string',
+        choices: ['current', 'opencode', 'codex', 'pi'],
+        default: getenv('LINK_ASSISTANT_AGENT_TOOL_PRESET', 'current'),
       })
       .option('disable-tools', {
         type: 'string',
@@ -507,6 +516,7 @@ export function initConfig(argv?: string[]): AgentConfig {
     mcpMaxToolCallTimeout: parsed.mcpMaxToolCallTimeout ?? 600000,
     verifyImagesAtReadTool: parsed.verifyImagesAtReadTool ?? true,
     readOnly: parsed.readOnly ?? false,
+    toolPreset: parsed.toolPreset ?? 'current',
     disableTools: parsed.disableTools ?? '',
     permissionMode: parsed.permissionMode ?? 'auto',
     permission: parsed.permission ?? '',

@@ -168,6 +168,10 @@ describe('MCP tool results (upstream #7879, #32244)', () => {
   test('resource, resource_link and image items reach the model', async () => {
     const result = await withMcp({ srv: local('ok') }, async () => {
       const tools = await MCP.tools();
+      expect(MCP.toolSource('srv_echo')).toEqual({
+        server: 'srv',
+        tool: 'echo',
+      });
       const raw = await tools.srv_echo.execute!({ kind: 'resource' }, {
         toolCallId: 'c',
         messages: [],

@@ -1,3 +1,5 @@
+import { traceStream } from './stream-trace.ts';
+import { StringDecoder } from 'node:string_decoder';
 /**
  * Input queue for managing continuous stdin input.
  * Supports queuing of multiple messages and auto-merging of rapidly arriving lines.
@@ -5,10 +7,13 @@
 export class InputQueue {
   constructor(options = {}) {
     this.queue = [];
+    this.parseFrame = options.parseFrame;
+    this.retain = options.retain !== false;
     this.inputFormat = options.inputFormat || 'text';
     this.autoMerge = options.autoMerge !== false; // enabled by default
     this.mergeDelayMs = options.mergeDelayMs || 50; // delay to wait for more lines
     this.pendingLines = [];
+    this.pendingLength = 0;
     this.mergeTimer = null;
     this.onMessage = options.onMessage || (() => {});
     this.onError = options.onError || (() => {});
@@ -26,6 +31,9 @@ export class InputQueue {
       return null;
     }
 
+    if (this.parseFrame) {
+      return this.parseFrame(trimmed);
+    }
     if (this.inputFormat === 'stream-json') {
       return parseStreamJsonInput(trimmed);
     }
@@ -78,7 +86,7 @@ export class InputQueue {
    * @param {string} line - Input line
    */
   addLine(line) {
-    if (this.inputFormat === 'stream-json') {
+    if (this.parseFrame || this.inputFormat === 'stream-json') {
       this.queueLine(line);
       return;
     }
@@ -90,7 +98,14 @@ export class InputQueue {
 
     if (this.autoMerge) {
       // Add to pending lines and schedule merge
+      if (
+        this.pendingLines.length >= 4096 ||
+        this.pendingLength + line.length > 16 * 1024 * 1024
+      ) {
+        this.flush();
+      }
       this.pendingLines.push(line);
+      this.pendingLength += line.length + 1;
       this.scheduleMerge();
     } else {
       // No merging, queue immediately
@@ -120,13 +135,10 @@ export class InputQueue {
 
     const mergedText = this.pendingLines.join('\n');
     this.pendingLines = [];
+    this.pendingLength = 0;
     this.mergeTimer = null;
 
-    const parsed = this.parseInput(mergedText);
-    if (parsed) {
-      this.queue.push(parsed);
-      this.notifyMessage(parsed);
-    }
+    this.queueLine(mergedText);
   }
 
   /**
@@ -171,9 +183,9 @@ export class InputQueue {
    * @param {Error} error - Parse error
    * @param {string} line - Raw input line
    */
-  notifyError(error, line) {
+  notifyError(error, line, frame) {
     if (this.onError) {
-      this.onError(error, line);
+      this.onError(error, line, frame);
     }
   }
 
@@ -182,14 +194,17 @@ export class InputQueue {
    * @param {string} line - Raw input line
    */
   queueLine(line) {
+    let parsed;
     try {
-      const parsed = this.parseInput(line);
+      parsed = this.parseInput(line);
       if (parsed) {
-        this.queue.push(parsed);
+        if (this.retain) {
+          this.queue.push(parsed);
+        }
         this.notifyMessage(parsed);
       }
     } catch (error) {
-      this.notifyError(error, line);
+      this.notifyError(error, line, parsed?.parsed ?? error.frame);
     }
   }
 
@@ -365,56 +380,89 @@ export function parseStreamJsonInput(input) {
  * @param {object} options - Options for the reader
  * @returns {object} - Reader with queue and control methods
  */
-// Note: This function is prepared for future continuous input mode
 export function createContinuousStdinReader(options = {}) {
   const inputQueue = new InputQueue(options);
+  const stream = options.stream ?? process.stdin;
+  const decoder = new StringDecoder('utf8');
   let isRunning = true;
   let lineBuffer = '';
+  let discarding = false;
+  const maxLine = options.maxLineLength ?? 16 * 1024 * 1024;
 
+  let timer;
   const handleData = (chunk) => {
+    traceStream('stdin.data', chunk.length);
+    clearTimeout(timer);
     if (!isRunning) {
       return;
     }
 
-    lineBuffer += chunk.toString();
-    const lines = lineBuffer.split('\n');
-
-    // Keep the last incomplete line in buffer
-    lineBuffer = lines.pop() || '';
-
-    // Process complete lines
-    for (const line of lines) {
-      if (line.trim()) {
-        inputQueue.addLine(line);
+    const text = typeof chunk === 'string' ? chunk : decoder.write(chunk);
+    let offset = 0;
+    while (offset < text.length && isRunning) {
+      const newline = text.indexOf('\n', offset);
+      const end = newline === -1 ? text.length : newline;
+      if (!discarding) {
+        if (lineBuffer.length + end - offset > maxLine) {
+          discarding = true;
+          lineBuffer = '';
+          inputQueue.notifyError(new Error('Input frame too large'), '');
+        } else {
+          lineBuffer += text.slice(offset, end);
+        }
       }
+      if (newline === -1) {
+        break;
+      }
+      if (lineBuffer.trim()) {
+        inputQueue.addLine(lineBuffer);
+      }
+      lineBuffer = '';
+      discarding = false;
+      offset = end + 1;
     }
   };
 
   const handleEnd = () => {
-    // Process any remaining data in buffer
+    traceStream('stdin.end');
+    clearTimeout(timer);
+    if (!isRunning) {
+      return;
+    }
+    if (!discarding) {
+      lineBuffer += decoder.end();
+    }
     if (lineBuffer.trim()) {
       inputQueue.addLine(lineBuffer);
     }
+    lineBuffer = '';
     inputQueue.flush();
     isRunning = false;
+    options.onEnd?.();
   };
 
-  const handleError = () => {
-    isRunning = false;
+  const handleError = (error) => {
+    inputQueue.notifyError(error, '');
+    handleEnd();
   };
 
-  process.stdin.on('data', handleData);
-  process.stdin.on('end', handleEnd);
-  process.stdin.on('error', handleError);
+  if (typeof options.timeout === 'number') {
+    timer = setTimeout(handleEnd, options.timeout);
+  }
+  traceStream('stdin.listen');
+  stream.on('data', handleData);
+  stream.on('end', handleEnd);
+  stream.on('error', handleError);
 
   return {
     queue: inputQueue,
     stop: () => {
+      clearTimeout(timer);
       isRunning = false;
       inputQueue.flush();
-      process.stdin.removeListener('data', handleData);
-      process.stdin.removeListener('end', handleEnd);
-      process.stdin.removeListener('error', handleError);
+      stream.removeListener('data', handleData);
+      stream.removeListener('end', handleEnd);
+      stream.removeListener('error', handleError);
     },
     isRunning: () => isRunning,
   };

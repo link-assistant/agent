@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { configureWire } from './json-standard/wire.ts';
 import {
   config,
   initConfig,
@@ -206,6 +207,7 @@ function readStdinWithTimeout(timeout = null) {
       }, timeout);
     }
 
+    process.stdin.setEncoding('utf8');
     process.stdin.on('data', onData);
     process.stdin.on('end', onEnd);
     process.stdin.on('error', onError);
@@ -220,6 +222,24 @@ function readStdinWithTimeout(timeout = null) {
 async function readSystemMessages(argv) {
   let systemMessage = argv['system-message'];
   let appendSystemMessage = argv['append-system-message'];
+  const preset =
+    argv['prompt-preset'] ??
+    (config.toolPreset !== 'current' ? 'minimal' : 'current');
+  if (
+    systemMessage === undefined &&
+    !argv['system-message-file'] &&
+    preset !== 'current'
+  ) {
+    systemMessage = [
+      preset === 'minimal'
+        ? 'Complete the user task using the available tools. Verify changes and report the result concisely.'
+        : '',
+      appendSystemMessage,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    appendSystemMessage = undefined;
+  }
 
   if (argv['system-message-file']) {
     const resolvedPath = resolvePath(
@@ -253,6 +273,12 @@ async function readSystemMessages(argv) {
     appendSystemMessage = await file.text();
   }
 
+  if (systemMessage !== undefined && appendSystemMessage !== undefined) {
+    systemMessage = [systemMessage, appendSystemMessage]
+      .filter(Boolean)
+      .join('\n');
+    appendSystemMessage = undefined;
+  }
   return { systemMessage, appendSystemMessage };
 }
 
@@ -699,8 +725,15 @@ async function main() {
 
           // Both --prompt and a positional run message bypass stdin.
           const prompt =
-            argv.prompt ||
-            (Array.isArray(argv.message) && argv.message.join(' '));
+            argv.prompt ??
+            (argv.message?.length ? argv.message.join(' ') : undefined);
+          if (
+            argv.protocol &&
+            (prompt !== undefined || !argv['disable-stdin'])
+          ) {
+            await runContinuousAgentMode({ ...argv, prompt });
+            return;
+          }
           if (prompt) {
             const request = { message: prompt };
             await runAgentMode(argv, request);
@@ -916,7 +949,25 @@ async function main() {
         // After this call, the global `config` variable is fully resolved.
         // See: https://github.com/link-foundation/lino-arguments
         initConfig();
-        setLinoOutput(argv.outputFormat === 'lino');
+        const standard = argv['json-standard'];
+        if (
+          !argv.protocol &&
+          standard &&
+          !['opencode', 'claude'].includes(standard)
+        ) {
+          argv.protocol = standard;
+        }
+        setLinoOutput((argv.outputFormat ?? argv.wireFormat) === 'lino');
+        if (argv.wireFormat || argv.inputFormat === 'lino') {
+          argv.protocol ??= 'unified';
+        }
+        if (argv.protocol) {
+          configureWire(argv.protocol, config.verbose);
+          if (argv.wireFormat === 'lino') {
+            argv['input-format'] = 'lino';
+          }
+          argv['json-standard'] = 'opencode';
+        }
 
         // OpenCode's explicit run --format json emits one record per line.
         if (argv._[0] === 'run' && argv.outputFormat === 'json') {

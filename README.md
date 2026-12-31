@@ -136,7 +136,7 @@ echo '{"message":"hi"}' | agent
 **With custom model:**
 
 ```bash
-echo "hi" | agent --model kilo/nemotron-3-ultra-free
+echo "hi" | agent --model kilo/nemotron-3.5-super-vl-free
 ```
 
 **Direct prompt mode:**
@@ -182,6 +182,7 @@ All 13 tools are **enabled by default** with **no configuration required**. See 
 
 This agent reproduces OpenCode's `run --format json` command architecture:
 
+- Choose [headless tools and streaming protocols](docs/headless-protocols.md) for OpenCode, Codex, Pi or unified input and output.
 - The JavaScript CLI streams JSON by default. Use [`--format lino`](js/README.md#reasoning-and-links-notation) for one Links Notation record per event.
 - **Event Types**: `tool_use`, `reasoning`, `text`, `step_start`, `step_finish`, `error`
 - **Model Routing Attestation**: one `model_resolved` event per run, emitted

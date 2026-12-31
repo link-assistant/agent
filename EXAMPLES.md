@@ -313,7 +313,7 @@ echo '{"message":"fetch url","tools":[{"name":"webfetch","params":{"url":"https:
 
 ### JSON Standards
 
-@link-assistant/agent supports two JSON output format standards via the `--json-standard` option:
+See [headless protocol examples](docs/headless-protocols.md) for OpenCode, Codex, Pi and unified streaming presets. The original `--json-standard` modes remain available.
 
 #### OpenCode Standard (default)
 
