@@ -296,3 +296,63 @@ test('Links Notation validation errors are single records on stderr', async () =
     errorType: 'ValidationError',
   });
 }, 15000);
+
+test('steering joins the active loop while follow-ups wait, and abort leaves stdin usable', async () => {
+  const { frames } = await run(
+    'pi',
+    lines(
+      { type: 'prompt', message: 'first' },
+      { type: 'follow_up', message: 'last' },
+      { type: 'steer', message: 'second' }
+    ),
+    '--no-server'
+  );
+  const ends = frames.filter((f) => f.type === 'agent_end');
+  expect(
+    ends.map((f) =>
+      f.messages.filter((m) => m.role === 'user').map((m) => m.content[0].text)
+    )
+  ).toEqual([['first', 'second'], ['last']]);
+  const interrupted = await run(
+    'pi',
+    lines(
+      { type: 'prompt', message: 'first' },
+      { type: 'abort', id: 'stop' },
+      { type: 'prompt', message: 'second' }
+    )
+  );
+  expect(interrupted.err).toBe('');
+  expect(
+    interrupted.frames.find((f) => f.type === 'agent_end').messages.at(-1)
+  ).toMatchObject({
+    stopReason: 'aborted',
+    errorMessage: expect.stringContaining('Turn interrupted'),
+  });
+  expect(interrupted.frames.find((f) => f.id === 'stop').success).toBe(true);
+  expect(
+    interrupted.frames
+      .filter((f) => f.type === 'agent_end')
+      .at(-1)
+      .messages.at(-1).content[0].text
+  ).toBe('second');
+}, 15000);
+test('Pi clears pending requests and correlates validation errors by id', async () => {
+  const { frames } = await run(
+    'pi',
+    lines(
+      { type: 'prompt', id: 'bad', message: 42 },
+      { type: 'prompt', message: 'first' },
+      { type: 'steer', message: 'later' },
+      { type: 'clear_queue', id: 'clear' }
+    )
+  );
+  expect(frames.find((f) => f.id === 'bad')).toMatchObject({
+    command: 'prompt',
+    success: false,
+  });
+  expect(frames.find((f) => f.id === 'clear').data).toEqual({
+    steering: ['later'],
+    followUp: [],
+  });
+  expect(frames.filter((f) => f.type === 'agent_end')).toHaveLength(1);
+}, 15000);

@@ -24,10 +24,27 @@ export function configureWire(protocol: Protocol, verbose = false) {
   wire = { protocol, verbose };
 }
 
+let drain: Promise<void> | undefined;
+export function waitForOutput() {
+  return drain;
+}
+
 export function writeFrame(record: object, stream = process.stdout) {
   const json = JSON.stringify(record) + '\n';
   // stderr is already encoded by the CLI interceptor.
-  stream.write(stream === process.stderr ? json : formatEventLine(json));
+  if (
+    !stream.write(stream === process.stderr ? json : formatEventLine(json)) &&
+    stream === process.stdout &&
+    stream.writableNeedDrain &&
+    !drain
+  ) {
+    drain = new Promise<void>((resolve) => {
+      stream.once('drain', () => {
+        drain = undefined;
+        resolve();
+      });
+    });
+  }
 }
 
 // Keep diagnostics and startup records out of upstream-only event streams.

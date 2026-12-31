@@ -15,6 +15,7 @@ import { errorText } from '../util/error-text.ts';
 import { Permission } from '../permission/index.ts';
 import { Log } from '../util/log.ts';
 import { config } from '../config/config.ts';
+import { waitForOutput } from '../json-standard/wire.ts';
 import { createProtocolHandler } from '../json-standard/protocol.js';
 import { parseProtocolInput } from '../json-standard/input.js';
 import { outputStatus, outputError, outputInput } from './output.ts';
@@ -298,15 +299,29 @@ async function runStream(
     };
     unsub = Bus.subscribeAll((event) => {
       if (
-        interrupted &&
-        event.type === 'session.status' &&
-        event.properties.sessionID === sessionID &&
-        event.properties.status.type === 'busy'
+        event.type === 'session.before_step' &&
+        event.properties.sessionID === sessionID
       ) {
-        SessionPrompt.cancel(sessionID);
+        if (interrupted) {
+          return SessionPrompt.cancel(sessionID);
+        }
+        // Feed steering into the next model call without starting another
+        // session loop. The bus awaits this callback before loading history.
+        if (event.properties.step > 0 && pending[0]?.steer) {
+          const next = take();
+          outputConsumedInput({
+            message: next,
+            jsonStandard,
+            sessionID,
+            compactJson,
+          });
+          handler.steer(next.request);
+          return SessionPrompt.prompt({ ...next.request, noReply: true });
+        }
       }
       outputBusEvent({
         event,
+        interrupted,
         sessionID,
         eventHandler: handler,
         onError: () => {
@@ -320,16 +335,21 @@ async function runStream(
       ) {
         Permission.clearSession(sessionID);
       }
+      return waitForOutput();
     });
 
-    async function runTurn(message) {
-      outputConsumedInput({ message, jsonStandard, sessionID, compactJson });
-      const options = message.options ?? {};
-      if (options.system !== undefined && options.appendSystem) {
-        options.system = [options.system, options.appendSystem]
-          .filter(Boolean)
-          .join('\n');
-        delete options.appendSystem;
+    function prepare(message) {
+      const options = argv.protocol ? { ...message.options } : {};
+      const base = options.system ?? system;
+      const extra = options.appendSystem ?? appendSystem;
+      if (
+        base !== undefined &&
+        extra &&
+        typeof base === 'string' &&
+        typeof extra === 'string'
+      ) {
+        options.system = [base, extra].filter(Boolean).join('\n');
+        options.appendSystem = undefined;
       }
       const request = SessionPrompt.PromptInput.safeParse({
         system,
@@ -347,12 +367,23 @@ async function runStream(
         sessionID,
       });
       if (!request.success) {
-        outputInputParseError(request.error, message.raw, compactJson);
-        return;
+        throw request.error;
       }
-      handler.begin?.(request.data);
+      return request.data;
+    }
+
+    function take() {
+      const next = pending.shift();
+      queuedLength -= next.length;
+      return next;
+    }
+
+    async function runTurn(message) {
+      const { request } = message;
+      outputConsumedInput({ message, jsonStandard, sessionID, compactJson });
+      handler.begin?.(request);
       if (!server) {
-        await SessionPrompt.prompt(request.data);
+        await SessionPrompt.prompt(request);
         return;
       }
       const response = await fetch(
@@ -360,7 +391,7 @@ async function runStream(
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(request.data),
+          body: JSON.stringify(request),
         }
       );
       const body = await response.text();
@@ -372,8 +403,7 @@ async function runStream(
     async function drain() {
       busy = true;
       while (!stop && pending.length) {
-        const message = pending.shift();
-        queuedLength -= message.length;
+        const message = take();
         interrupted = false;
         try {
           await runTurn(message);
@@ -392,6 +422,7 @@ async function runStream(
           });
         } finally {
           handler.finish?.();
+          await waitForOutput();
         }
       }
       busy = false;
@@ -402,6 +433,17 @@ async function runStream(
 
     function consume(message) {
       if (stop) {
+        return;
+      }
+      if (message.kind === 'clear_queue') {
+        const cleared = { steering: [], followUp: [] };
+        for (const item of pending) {
+          cleared[item.steer ? 'steering' : 'followUp'].push(item.message);
+        }
+        pending.length = 0;
+        queuedLength = 0;
+        handler.acknowledge?.(message.parsed, cleared);
+        outputConsumedInput({ message, jsonStandard, sessionID, compactJson });
         return;
       }
       if (message.kind === 'interrupt') {
@@ -424,10 +466,12 @@ async function runStream(
           ) {
             throw new Error('Input queue full. Wait for a turn to finish.');
           }
+          const request = prepare(message);
           const steer =
-            message.inputType === 'steer' ||
-            message.inputType === 'turn/steer' ||
-            message.parsed?.streamingBehavior === 'steer';
+            !!argv.protocol &&
+            (message.inputType === 'steer' ||
+              message.inputType === 'turn/steer' ||
+              message.parsed?.streamingBehavior === 'steer');
           handler.acknowledge?.(
             message.parsed,
             busy || message.inputType !== 'prompt' ? 'queued' : 'started'
@@ -436,7 +480,7 @@ async function runStream(
             ...message,
             length,
             steer,
-            options: { system, ...(argv.protocol && message.options) },
+            request,
           };
           queuedLength += length;
           if (steer) {
@@ -477,6 +521,7 @@ async function runStream(
     } else {
       reader = createContinuousStdinReader({
         retain: false,
+        timeout: argv['stdin-stream-timeout'],
         parseFrame,
         inputFormat,
         interactive: argv.interactive !== false,
@@ -494,12 +539,18 @@ async function runStream(
             process.stdin.pause();
           }
         },
-        onError: (error, line) =>
-          outputInputParseError(error, line, compactJson),
+        onError: (error, line, frame) => {
+          if (handler.reject?.(frame, error)) {
+            hasError = true;
+            return;
+          }
+          outputInputParseError(error, line, compactJson);
+        },
         onEnd: end,
       });
     }
     await done.promise;
+    await waitForOutput();
   } finally {
     if (signalHandler) {
       process.removeListener('SIGINT', signalHandler);

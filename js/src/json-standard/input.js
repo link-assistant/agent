@@ -65,9 +65,21 @@ export function parseProtocolInput(line, format = 'json', plain = true) {
   if (!frame || typeof frame !== 'object') {
     throw new Error('Expected a prompt frame');
   }
+  try {
+    return normalize(frame, line, format);
+  } catch (error) {
+    error.frame = frame;
+    throw error;
+  }
+}
+
+function normalize(frame, line, format) {
   const data = frame.method ? (frame.params ?? {}) : frame;
   const type = frame.method ?? frame.type;
   const envelope = { raw: line, parsed: frame, format, inputType: type };
+  if (type === 'clear_queue') {
+    return { ...envelope, kind: 'clear_queue' };
+  }
   if (['interrupt', 'abort', 'turn/interrupt'].includes(type)) {
     return { ...envelope, kind: 'interrupt' };
   }

@@ -318,6 +318,7 @@ export namespace SessionPrompt {
     let forceToolForUserID: string | undefined;
     while (true) {
       log.info(() => ({ message: 'loop', step, sessionID }));
+      await Bus.publish(Session.Event.BeforeStep, { sessionID, step });
       if (abort.aborted) break;
       let msgs = await MessageV2.filterCompacted(MessageV2.stream(sessionID));
 
@@ -1172,7 +1173,8 @@ export namespace SessionPrompt {
     }
     SessionCompaction.prune({ sessionID });
     for await (const item of MessageV2.stream(sessionID)) {
-      if (item.info.role === 'user') continue;
+      // Cancellation can precede creation of the first assistant message.
+      if (item.info.role === 'user' && !abort.aborted) continue;
       const queued = state()[sessionID]?.callbacks ?? [];
       for (const q of queued) {
         q.resolve(item);

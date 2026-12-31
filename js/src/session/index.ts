@@ -166,6 +166,10 @@ export namespace Session {
         error: MessageV2.Assistant.shape.error,
       })
     ),
+    BeforeStep: Bus.event(
+      'session.before_step',
+      z.object({ sessionID: z.string(), step: z.number() })
+    ),
     StructuredOutput: Bus.event(
       'session.structured_output',
       z.object({
@@ -399,7 +403,7 @@ export namespace Session {
       sessionRefs === raw.sessionRefs ? raw : { ...raw, sessionRefs };
     const delta = 'delta' in input ? input.delta : undefined;
     await Storage.write(['part', part.messageID, part.id], part);
-    Bus.publish(MessageV2.Event.PartUpdated, {
+    await Bus.publish(MessageV2.Event.PartUpdated, {
       part,
       delta,
     });

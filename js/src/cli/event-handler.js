@@ -46,6 +46,7 @@ export function outputBusEvent({
   eventHandler,
   onError,
   onIdle,
+  interrupted = false,
 }) {
   if (
     event.type === 'session.structured_output' &&
@@ -184,6 +185,7 @@ export function outputBusEvent({
       type: 'error',
       timestamp: Date.now(),
       sessionID,
+      ...(interrupted && { interrupted }),
       message: errorText(props.error),
       // --legacy-error-names maps new error names to the previous ones.
       error: legacyErrorObject(props.error),

@@ -106,8 +106,34 @@ export function createProtocolHandler(protocol, sessionID, sink = writeFrame) {
         output({ type: 'session_idle', sessionID, timestamp: Date.now() });
       }
     },
+    steer(request) {
+      adapter?.steer?.(request);
+    },
+    reject(frame, error) {
+      if (base !== 'pi' || !frame?.type) {
+        return false;
+      }
+      emit({
+        type: 'response',
+        id: frame.id,
+        command: frame.type,
+        success: false,
+        error: error.message,
+      });
+      return true;
+    },
     acknowledge(frame, disposition) {
       if (base !== 'pi' || !frame?.type) {
+        return;
+      }
+      if (frame.type === 'clear_queue') {
+        emit({
+          type: 'response',
+          id: frame.id,
+          command: frame.type,
+          success: true,
+          data: disposition,
+        });
         return;
       }
       if (['prompt', 'steer', 'follow_up', 'abort'].includes(frame.type)) {

@@ -16,11 +16,15 @@ function piUsage(tokens = {}, cost = 0) {
 export function piEvents(emit) {
   let messages, message, model, toolResults, indices;
   const executing = new Set();
+  let turnOpen = false;
   function start(timestamp) {
     if (message) {
       return;
     }
-    emit({ type: 'turn_start' });
+    if (!turnOpen) {
+      emit({ type: 'turn_start' });
+    }
+    turnOpen = true;
     indices = new Map();
     toolResults = [];
     message = {
@@ -49,6 +53,7 @@ export function piEvents(emit) {
     emit({ type: 'message_end', message });
     messages.push(message, ...toolResults);
     emit({ type: 'turn_end', message, toolResults });
+    turnOpen = false;
     message = undefined;
     indices.clear();
     executing.clear();
@@ -56,6 +61,15 @@ export function piEvents(emit) {
   }
   return {
     begin(sessionID, request) {
+      messages = [];
+      turnOpen = false;
+      emit({ type: 'agent_start' });
+      this.steer(request);
+    },
+    steer(request) {
+      finish();
+      turnOpen = true;
+      emit({ type: 'turn_start' });
       model = request.model;
       const content = request.parts.flatMap((p) => {
         if (p.type === 'text') {
@@ -69,8 +83,7 @@ export function piEvents(emit) {
         return [];
       });
       const user = { role: 'user', content, timestamp: Date.now() };
-      messages = [user];
-      emit({ type: 'agent_start' });
+      messages.push(user);
       emit({ type: 'message_start', message: user });
       emit({ type: 'message_end', message: user });
     },
