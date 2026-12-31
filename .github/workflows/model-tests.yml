@@ -86,8 +86,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-test-model-${{ inputs.model }}
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-test-model-${{ inputs.model }}
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     env:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
@@ -127,7 +127,7 @@ jobs:
           PROVIDER=${MODEL_ID%%/*}
           MODEL_NAME=${MODEL_ID#*/}
 
-          if [ "$PROVIDER" = "$MODEL_ID" ] || [ -z "$MODEL_NAME" ]; then
+          if [[ ! "$MODEL_ID" =~ ^[a-zA-Z0-9._-]+/[^[:space:][:cntrl:]]+$ ]]; then
             echo "::error::Model must be in provider/model format, got: $MODEL_ID"
             exit 1
           fi
@@ -150,7 +150,7 @@ jobs:
           # Only well-formed key=value lines may reach $GITHUB_OUTPUT. Any other
           # line makes the runner fail the step with "Invalid format", and a
           # line containing `=` in an unexpected place could inject an output.
-          echo "$OUTPUT" | grep -E '^[A-Za-z_][A-Za-z0-9_]*=[^[:cntrl:]]*$' >> "$GITHUB_OUTPUT" || true
+          grep -E '^tool_call=(true|false)$' <<< "$OUTPUT" >> "$GITHUB_OUTPUT"
 
       # Groq rejects every request without a key, so a missing secret fails
       # here with its name instead of as an opaque test failure. Kilo serves
@@ -232,8 +232,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-pipeline-status-${{ inputs.model }}
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-pipeline-status-${{ inputs.model }}
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     if: always()
     needs:
       - test-model
@@ -244,6 +244,8 @@ jobs:
 
       - name: Fail the run when a required job was cancelled or failed
         env:
+          PR_ACTION: ${{ github.event.action }}
+          STATUS_POLICY: model-tests
           NEEDS_JSON: ${{ toJSON(needs) }}
           RUN_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           HEAD_REF: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}

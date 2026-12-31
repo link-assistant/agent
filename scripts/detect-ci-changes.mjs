@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { greenBase } from './green-base.mjs';
 import { getPrComparison, getPrChanges } from './pr-comparison.mjs';
 
 export function codeChanged(files, language) {
@@ -10,6 +11,9 @@ export function codeChanged(files, language) {
     throw new Error('Expected js or rust');
   }
   return files.some((file) => {
+    if (language === 'js' && file.startsWith('experiments/issue-322/')) {
+      return true;
+    }
     if (file.startsWith('scripts/') || file.startsWith('.husky/')) {
       return true;
     }
@@ -56,6 +60,22 @@ if (
       process.env.GITHUB_EVENT_NAME === 'push'
         ? process.env.GITHUB_BEFORE_SHA
         : undefined;
+    const compareBase =
+      before &&
+      (greenBase(
+        process.argv[2],
+        before,
+        process.env.GITHUB_SHA,
+        process.env.GITHUB_REPOSITORY
+      ) ||
+        before);
+    if (compareBase && process.env.GITHUB_OUTPUT) {
+      console.log(`Comparing push against ${compareBase}`);
+      appendFileSync(
+        process.env.GITHUB_OUTPUT,
+        `compare-base=${compareBase}\n`
+      );
+    }
     const files =
       before && /^0+$/.test(before)
         ? execFileSync('git', ['ls-files'], { encoding: 'utf8' })
@@ -64,7 +84,7 @@ if (
         : getPrChanges(
             getPrComparison({
               ...process.env,
-              ...(before ? { BASE_SHA: before } : {}),
+              ...(compareBase ? { BASE_SHA: compareBase } : {}),
             })
           ).flatMap(({ path, oldPath }) =>
             oldPath ? [path, oldPath] : [path]

@@ -80,5 +80,6 @@ jobs:
           persist-credentials: false
       - name: Fail the run when a required job was cancelled or failed
         env:
+          STATUS_POLICY: rerun-unacquired
           NEEDS_JSON: ${{ toJSON(needs) }}
         run: bash scripts/check-pipeline-status.sh

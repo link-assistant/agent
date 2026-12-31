@@ -6,6 +6,7 @@ on:
     paths:
       - 'scripts/check-pipeline-status.sh'
       - 'scripts/job-cancel-policy.mjs'
+      - 'scripts/required-jobs.mjs'
       - 'scripts/*freshness*.mjs'
       - 'js/tests/dependency-freshness.js'
       - 'js/package.json'
@@ -17,6 +18,7 @@ on:
     paths:
       - 'scripts/check-pipeline-status.sh'
       - 'scripts/job-cancel-policy.mjs'
+      - 'scripts/required-jobs.mjs'
       - 'scripts/*freshness*.mjs'
       - 'js/tests/dependency-freshness.js'
       - 'js/package.json'
@@ -42,8 +44,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-npm-outdated
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-npm-outdated
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -68,8 +70,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-cargo-outdated
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-cargo-outdated
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
@@ -99,8 +101,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-pipeline-status
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-pipeline-status
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     if: always()
     needs:
       - npm-outdated
@@ -112,6 +114,8 @@ jobs:
 
       - name: Fail the run when a required job was cancelled or failed
         env:
+          PR_ACTION: ${{ github.event.action }}
+          STATUS_POLICY: dependency-freshness
           NEEDS_JSON: ${{ toJSON(needs) }}
           RUN_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           HEAD_REF: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}

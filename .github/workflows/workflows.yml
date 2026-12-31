@@ -10,6 +10,7 @@ on:
     paths:
       - 'scripts/check-pipeline-status.sh'
       - 'scripts/job-cancel-policy.mjs'
+      - 'scripts/required-jobs.mjs'
       - '.github/workflows/**'
       - '.github/zizmor.yml'
       - '.github/actionlint.yaml'
@@ -22,6 +23,7 @@ on:
     paths:
       - 'scripts/check-pipeline-status.sh'
       - 'scripts/job-cancel-policy.mjs'
+      - 'scripts/required-jobs.mjs'
       - '.github/workflows/**'
       - '.github/zizmor.yml'
       - '.github/actionlint.yaml'
@@ -48,8 +50,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-actionlint
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-actionlint
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -69,8 +71,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-zizmor
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-zizmor
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -90,8 +92,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-repository-policy
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-repository-policy
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -114,8 +116,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-pipeline-status
-      cancel-in-progress: true
+      group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-pipeline-status
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     if: always()
     needs:
       - repository-policy
@@ -128,6 +130,8 @@ jobs:
 
       - name: Fail the run when a required job was cancelled or failed
         env:
+          PR_ACTION: ${{ github.event.action }}
+          STATUS_POLICY: workflows
           NEEDS_JSON: ${{ toJSON(needs) }}
           RUN_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           HEAD_REF: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}

@@ -8,10 +8,8 @@
  * cancel it. Every other cancellation, such as `timeout-minutes` killing a
  * test on a pull request, is a failure the gate must not hide (issue #337).
  *
- * The jobs of this repository write `cancel-in-progress` as the expression
- * `${{ github.ref != 'refs/heads/main' }}`, so it is evaluated against
- * GITHUB_REF. Any other expression is "unknown", which never excuses a
- * cancellation.
+ * Only synchronized PRs share a cancellable check group. The older
+ * ref comparisons remain supported. Unknown expressions fail closed.
  *
  * CLI (prints the given jobs that a newer run may cancel, one per line):
  *   WORKFLOW_FILE=.github/workflows/js.yml GITHUB_REF=refs/pull/1/merge \
@@ -97,6 +95,9 @@ export function readJobCancelInProgress(body, jobId) {
  * @returns {boolean|null} null when the value cannot be evaluated
  */
 export function evaluateCancelInProgress(value, ref) {
+  if (value === "${{ github.event.action == 'synchronize' }}") {
+    return process.env.PR_ACTION === 'synchronize';
+  }
   if (value === 'true') {
     return true;
   }
