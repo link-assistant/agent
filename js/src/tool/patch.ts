@@ -191,7 +191,13 @@ async function apply(hunks: Patch.Hunk[], ctx: Tool.Context) {
       throw new Error('File changed while approving patch: ' + change.filePath);
     const target =
       change.movePath ?? (change.type === 'add' ? change.filePath : undefined);
-    if (target && (await Bun.file(target).exists()))
+    if (
+      target &&
+      (await fs.lstat(target).catch((error) => {
+        if (error.code !== 'ENOENT') throw error;
+        return null;
+      }))
+    )
       throw new Error('Patch destination already exists: ' + target);
   }
   ctx.abort.throwIfAborted();
@@ -207,7 +213,7 @@ async function apply(hunks: Patch.Hunk[], ctx: Tool.Context) {
         if (addDir !== '.' && addDir !== '/') {
           await fs.mkdir(addDir, { recursive: true });
         }
-        await fs.writeFile(change.filePath, change.newContent, 'utf-8');
+        await fs.writeFile(change.filePath, change.newContent, { flag: 'wx' });
         changedFiles.push(change.filePath);
         break;
 
@@ -224,7 +230,9 @@ async function apply(hunks: Patch.Hunk[], ctx: Tool.Context) {
             await fs.mkdir(moveDir, { recursive: true });
           }
           // Write to new location
-          await fs.writeFile(change.movePath, change.newContent, 'utf-8');
+          await fs.writeFile(change.movePath, change.newContent, {
+            flag: 'wx',
+          });
           // Remove original
           await fs.unlink(change.filePath);
           changedFiles.push(change.movePath);

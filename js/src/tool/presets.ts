@@ -116,11 +116,11 @@ const piEdit = Tool.define('edit', {
         return raw;
       }
       const output: string[] = [];
+      const ending = text.includes('\r\n') ? '\r\n' : '\n';
       for (const span of spans) {
         if (span.start < offset) throw new Error('Overlapping edits');
         output.push(text.slice(raw, advance(span.start)));
         const end = advance(span.end);
-        const ending = text.includes('\r\n') ? '\r\n' : '\n';
         output.push(span.newText.replace(/\r?\n/g, ending));
         raw = end;
       }

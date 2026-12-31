@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { symlink, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Instance } from '../src/project/instance';
@@ -120,6 +120,14 @@ test('Codex patch handles adds, context, EOF, failed preflight and deletion', ()
     ).rejects.toThrow();
     await expect(patch('*** Add File: a\n+bad')).rejects.toThrow();
     expect(await readFile(name, 'utf8')).toBe('first\nend\n');
+    if (process.platform !== 'win32') {
+      await symlink('missing', path.join(dir, 'link'));
+      await expect(
+        patch('*** Delete File: a\n*** Add File: link\n+bad')
+      ).rejects.toThrow(/already exists/);
+      expect(await Bun.file(path.join(dir, 'missing')).exists()).toBe(false);
+      expect(await Bun.file(name).exists()).toBe(true);
+    }
     await patch('*** Delete File: a');
     expect(await Bun.file(name).exists()).toBe(false);
   }));
