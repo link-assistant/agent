@@ -205,6 +205,7 @@ export const BashTool = Tool.define('bash', {
         `Invalid timeout value: ${params.timeout}. Timeout must be a positive number.`
       );
     }
+    const pipe = ctx.extra?.pipe;
     const timeout = Math.min(params.timeout ?? DEFAULT_TIMEOUT, MAX_TIMEOUT);
 
     // Permission enforcement (issue #271). In the default `auto` mode every
@@ -274,6 +275,7 @@ export const BashTool = Tool.define('bash', {
     const decoders = new Map<string, TextDecoder>();
     const append = (text: string) => {
       if (!text) return;
+      pipe?.onData(text);
       if (legacy && head.length <= LEGACY_MAX_OUTPUT_LENGTH) {
         head += text.slice(0, LEGACY_MAX_OUTPUT_LENGTH + 1 - head.length);
       }
@@ -331,7 +333,7 @@ export const BashTool = Tool.define('bash', {
           ? { mode: 'exec', file: shell, args: ['-c', params.command] }
           : { mode: 'shell', file: params.command, args: [] },
         {
-          cwd: Instance.directory,
+          cwd: path.resolve(Instance.directory, pipe?.workdir ?? '.'),
           env: { ...process.env },
           signal: stop.signal,
           killSignal: KILL_SIGNAL,
@@ -340,10 +342,16 @@ export const BashTool = Tool.define('bash', {
           // Output is read from stream() into the bounded buffer above;
           // capturing would also keep the whole output in the runner.
           capture: false,
-          stdin: 'ignore',
+          stdin: pipe ? 'pipe' : 'ignore',
         }
       );
 
+      pipe?.onInput(async (input: string) => {
+        const sink = await command.streams.stdin;
+        if (!sink) throw new Error('Command stdin closed');
+        sink.write(input);
+        if (typeof sink.flush === 'function') await sink.flush();
+      });
       const stopTree = () => {
         if (process.platform !== 'win32') return stop.abort();
         void killWindowsTree(command.child?.pid).finally(() => stop.abort());

@@ -23,6 +23,7 @@ import { config, isVerbose } from '../config/config';
 import PROMPT_PLAN from '../session/prompt/plan.txt';
 import BUILD_SWITCH from '../session/prompt/build-switch.txt';
 import { mergeDeep, pipe } from 'remeda';
+import { capabilities } from '../tool/presets';
 import { ToolRegistry } from '../tool/registry';
 import { Wildcard } from '../util/wildcard';
 import { MCP } from '../mcp';
@@ -147,6 +148,13 @@ export async function resolveTools(input: {
     input.model.modelID
   )) {
     if (Wildcard.all(item.id, enabledTools) === false) continue;
+    const capability = capabilities[item.id];
+    if (
+      config.toolPreset !== 'current' &&
+      capability &&
+      Wildcard.all(capability, enabledTools) === false
+    )
+      continue;
     const schema = ProviderTransform.schema(
       input.model.providerID,
       input.model.modelID,

@@ -1,3 +1,4 @@
+import { capabilities, selectTools } from './presets';
 import { BashTool } from './bash';
 import { EditTool } from './edit';
 import { GlobTool } from './glob';
@@ -51,6 +52,11 @@ export namespace ToolRegistry {
       const id = raw.trim().toLowerCase();
       if (id) denied.add(id);
     }
+    if (config.toolPreset !== 'current') {
+      for (const [alias, capability] of Object.entries(capabilities)) {
+        if (denied.has(capability)) denied.add(alias);
+      }
+    }
     return denied;
   }
 
@@ -94,7 +100,7 @@ export namespace ToolRegistry {
     const { custom } = await state();
     // Load configured project state before registering runtime tools.
     await Config.get();
-    return [...builtins(), ...custom];
+    return [...selectTools(config.toolPreset, builtins()), ...custom];
   }
 
   export async function ids() {
