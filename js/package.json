@@ -123,6 +123,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@actions/expressions": "^0.3.62",
     "@changesets/cli": "^3.2.0",
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",

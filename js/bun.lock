@@ -76,6 +76,7 @@
         "zod": "^4.6.7",
       },
       "devDependencies": {
+        "@actions/expressions": "^0.3.62",
         "@changesets/cli": "^3.2.0",
         "@eslint/js": "^10.0.1",
         "eslint": "^10.17.0",
@@ -100,6 +101,8 @@
     "undici": "^7.16.0",
   },
   "packages": {
+    "@actions/expressions": ["@actions/expressions@0.3.62", "", {}, "sha512-z3cIOc3phey4kAUZeVQaAlphewdR3UGp68wyC9KKypMGS4RYTi+jr/qxTzKGV+CI5HIb7WwJn/8yuORNyOuV2w=="],
+
     "@agentclientprotocol/sdk": ["@agentclientprotocol/sdk@2.16.1", "", { "peerDependencies": { "@modelcontextprotocol/server": "^2.4.0", "zod": "^3.25.76 || ^4.0.0" }, "optionalPeers": ["@modelcontextprotocol/server"] }, "sha512-3+rJtBJ5DIKW6pqMV1Ny1rLi3SNlnOrvOZleS5TzFHpj/kvzqhrqIjW6duuroxxy0Wluiykw6uOM487Qda78QA=="],
 
     "@ai-sdk/alibaba": ["@ai-sdk/alibaba@2.0.111", "", { "dependencies": { "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.99" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-CSohu5XTfvYLX199KM9XCyegaVS2ZpNtVyM7qwOE2/wTTv4j8KzO+ixB+gZnskByJr66VcFIOcZ6ObneBTW3qA=="],

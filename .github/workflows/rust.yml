@@ -236,9 +236,16 @@ jobs:
   # Test on multiple platforms
   test:
     name: Test (${{ matrix.os }})
-    # Keep ARM on initial and human runs. Only automated recovery may
-    # switch to the Intel pool when GitHub could not provision a runner.
-    runs-on: ${{ matrix.os == 'macos-15' && github.triggering_actor == 'github-actions[bot]' && github.run_attempt != '1' && 'macos-15-intel' || matrix.os }}
+    # Keep check names stable. PRs start on Intel because the workflow_run
+    # listener cannot recover a PR until the listener is installed on main.
+    # Main and dispatch start on ARM. Only automated retries change pools.
+    runs-on: >-
+      ${{ matrix.os == 'macos-15' &&
+          fromJSON(github.event_name == 'pull_request' &&
+            '{"1":"macos-15-intel","2":"macos-15","3":"macos-26-intel"}' ||
+            '{"1":"macos-15","2":"macos-15-intel","3":"macos-26-intel"}')
+          [github.triggering_actor == 'github-actions[bot]' && github.run_attempt || '1']
+          || matrix.os }}
     timeout-minutes: 30
     concurrency:
       group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-test-${{ matrix.os }}

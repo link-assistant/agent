@@ -61,9 +61,13 @@ jobs:
   test:
     name: Integration Tests (${{ matrix.os }})
     needs: [matrix]
-    # Keep ARM on initial and human runs. Only automated recovery may
-    # switch to the Intel pool when GitHub could not provision a runner.
-    runs-on: ${{ matrix.os == 'macos-15' && github.triggering_actor == 'github-actions[bot]' && github.run_attempt != '1' && 'macos-15-intel' || matrix.os }}
+    # Keep the requested ARM runner for manual runs. Only automated
+    # recovery changes the pool after a confirmed acquisition failure.
+    runs-on: >-
+      ${{ matrix.os == 'macos-15' &&
+          fromJSON('{"1":"macos-15","2":"macos-15-intel","3":"macos-26-intel"}')
+          [github.triggering_actor == 'github-actions[bot]' && github.run_attempt || '1']
+          || matrix.os }}
     timeout-minutes: 30
     concurrency:
       group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'synchronize' && 'commit' || github.run_id }}-test-${{ matrix.os }}

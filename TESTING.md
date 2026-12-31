@@ -98,7 +98,7 @@ Use **Integration Tests** for live provider tests and **Model Tests** for a spec
 
 ### Diagnosing CI failures
 
-If GitHub cannot assign a hosted runner, **Rerun unacquired jobs** verifies the attempt, the check annotations and the latest run before requesting up to two retries. An automated macOS retry uses the Intel pool. A manual rerun keeps the original architecture. For a mixed failure, inspect the failed steps and fix the underlying issue first.
+If GitHub cannot assign a hosted runner, **Rerun unacquired jobs** verifies the attempt, the check annotations and the latest run before requesting up to two retries. The macOS 15 check uses Intel on pull requests and ARM on main and manual dispatches. A manual rerun keeps the original architecture. Automated recovery tries the other macOS 15 pool, then macOS 26 Intel. The check name stays stable across attempts. Inspect the job's runner label for the actual image. For a mixed failure, inspect the failed steps and fix the underlying issue first.
 
 Repository variable `PIPELINE_STATUS_VERBOSE=1` traces runner recovery. Set `DEPENDENCY_GRAPH_DEBUG=1` to include the GitHub request ID for a failed dependency comparison. Both default to off. If comparison is unavailable, check Actions read access and enable **Dependency graph** in the repository's code security settings. PRs still run both lockfile audits. A main push fails the security check until access is available.
 
