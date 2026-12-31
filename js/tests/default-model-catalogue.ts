@@ -14,11 +14,11 @@ import {
   getDefaultModel,
 } from '../src/config/defaults';
 
-// Minimal snapshot of the real catalogue evidence for #328, 2026-10-12.
+// Minimal snapshot of the real catalogue evidence for #328, Kilo routes refreshed 2026-12-31.
 const kiloURL = 'https://api.kilo.ai/api/gateway/models';
 const kiloIDs = new Set([
   'nvidia/nemotron-3-super-120b-a12b:free',
-  'nvidia/nemotron-3-ultra-550b-a55b:free',
+  'nvidia/nemotron-3.5-super-vl:free',
   'nvidia/nemotron-3.5-lightning:free',
 ]);
 const currentIDs = new Set(['big-pickle', 'gpt-5-nano']);
@@ -42,7 +42,9 @@ function catalogueFetch(zen: unknown, metadata: unknown): typeof fetch {
 
 describe('shipped model catalogue (#328)', () => {
   test('no-argument runs select a currently served model', () => {
-    expect(getDefaultModel({ env: {} })).toBe('kilo/nemotron-3-ultra-free');
+    expect(getDefaultModel({ env: {} })).toBe(
+      'kilo/nemotron-3.5-super-vl-free'
+    );
   });
 
   test('every shipped compaction entry is currently supported', () => {
@@ -71,7 +73,7 @@ describe('shipped model catalogue (#328)', () => {
 
   test('same resolves to the default and duplicate entries are checked once', () => {
     expect(shippedModelIDs()).toEqual([
-      'kilo/nemotron-3-ultra-free',
+      'kilo/nemotron-3.5-super-vl-free',
       'kilo/nemotron-3.5-lightning-free',
     ]);
   });
@@ -177,18 +179,18 @@ describe('Kilo defaults after merging #329', () => {
   test('reports the shipped alias when its exact gateway ID is withdrawn', () => {
     expect(
       unavailableModels(
-        ['kilo/nemotron-3-ultra-free'],
+        ['kilo/nemotron-3.5-super-vl-free'],
         currentIDs,
         currentMetadata,
         new Set(['nvidia/nemotron-3.5-lightning:free'])
       )
-    ).toEqual(['kilo/nemotron-3-ultra-free']);
+    ).toEqual(['kilo/nemotron-3.5-super-vl-free']);
   });
 
   test('accepts an explicit gateway ID as well as a built-in alias', () => {
     expect(
       unavailableModels(
-        ['kilo/nvidia/nemotron-3-ultra-550b-a55b:free'],
+        ['kilo/nvidia/nemotron-3.5-super-vl:free'],
         new Set(),
         {},
         kiloIDs
@@ -204,12 +206,12 @@ describe('Kilo defaults after merging #329', () => {
           ? { data: [] }
           : url === MODELS_DEV_URL
             ? currentMetadata
-            : { data: [{ id: 'nemotron-3-ultra-free' }] }
+            : { data: [{ id: 'nemotron-3.5-super-vl-free' }] }
       )) as typeof fetch;
     await expect(
       checkDefaultModels({ fetchFn, warn: (s) => warnings.push(s) })
     ).rejects.toThrow(
-      'Unavailable shipped models: kilo/nemotron-3-ultra-free, kilo/nemotron-3.5-lightning-free'
+      'Unavailable shipped models: kilo/nemotron-3.5-super-vl-free, kilo/nemotron-3.5-lightning-free'
     );
     expect(warnings).toEqual([
       `Catalogue unavailable: ${kiloURL}: invalid or empty model catalog`,

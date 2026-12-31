@@ -136,7 +136,7 @@ echo '{"message":"hi"}' | agent
 **With custom model:**
 
 ```bash
-echo "hi" | agent --model kilo/nemotron-3-ultra-free
+echo "hi" | agent --model kilo/nemotron-3.5-super-vl-free
 ```
 
 **Direct prompt mode:**

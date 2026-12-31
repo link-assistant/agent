@@ -8,29 +8,34 @@ export namespace Kilo {
     id: string,
     name: string,
     context: number,
-    output: number
+    output: number,
+    image = false
   ): ModelsDev.Model {
     return {
       id,
       name,
       release_date: '',
-      attachment: false,
+      attachment: image,
       reasoning: true,
       temperature: true,
       tool_call: true,
       cost: { input: 0, output: 0, cache_read: 0, cache_write: 0 },
       limit: { context, output },
-      modalities: { input: ['text'], output: ['text'] },
+      modalities: {
+        input: image ? ['text', 'image'] : ['text'],
+        output: ['text'],
+      },
       options: {},
     };
   }
 
   export const FREE_MODELS: Record<string, ModelsDev.Model> = {
-    'nemotron-3-ultra-free': freeModel(
-      'nvidia/nemotron-3-ultra-550b-a55b:free',
-      'Nemotron 3 Ultra (Free)',
+    'nemotron-3.5-super-vl-free': freeModel(
+      'nvidia/nemotron-3.5-super-vl:free',
+      'Nemotron 3.5 Super VL (Free)',
       1000000,
-      65536
+      131072,
+      true
     ),
     'nemotron-3.5-lightning-free': freeModel(
       'nvidia/nemotron-3.5-lightning:free',
@@ -50,7 +55,8 @@ export namespace Kilo {
    * paid Super model remains on the gateway (#335).
    */
   export const DEPRECATED_ALIASES: Readonly<Record<string, string>> = {
-    'nemotron-3-super-free': 'nemotron-3-ultra-free',
+    'nemotron-3-ultra-free': 'nemotron-3.5-super-vl-free',
+    'nemotron-3-super-free': 'nemotron-3.5-super-vl-free',
   };
 
   /**

@@ -240,7 +240,7 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
       .option('compaction-model', {
         type: 'string',
         description:
-          'Model to use for context compaction and session summaries, in format providerID/modelID. Use "same" to use the base model. Default: kilo/nemotron-3-ultra-free (free, Kilo authentication recommended, 1M context), which falls back to the --model model when --model points at another provider. Overridden by --compaction-models if both are specified.',
+          'Model to use for context compaction and session summaries, in format providerID/modelID. Use "same" to use the base model. Default: kilo/nemotron-3.5-super-vl-free (free, Kilo authentication recommended, 1M context), which falls back to the --model model when --model points at another provider. Overridden by --compaction-models if both are specified.',
         default: defaultCompactionModel,
       })
       .option('compaction-models', {

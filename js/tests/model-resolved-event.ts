@@ -1,4 +1,7 @@
-import { describe, expect, test } from 'bun:test';
+import { afterAll, describe, expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import {
   MODEL_RESOLVED_EVENT_TYPE,
@@ -19,6 +22,12 @@ import {
  *
  * @see https://github.com/link-assistant/agent/issues/295
  */
+
+// These tests exercise built-in providers and must not await models.dev.
+const directory = await mkdtemp(join(tmpdir(), 'agent-routing-'));
+const catalogue = join(directory, 'models.json');
+await Bun.write(catalogue, '{}');
+afterAll(() => rm(directory, { recursive: true, force: true }));
 
 interface ModelResolvedLike {
   type: string;
@@ -97,6 +106,7 @@ async function runParseModelConfig(options: {
 
   const childEnv: Record<string, string> = {
     ...(process.env as Record<string, string>),
+    MODELS_DEV_API_JSON: catalogue,
     FORMAL_AI_API_KEY: 'local-test-token',
     FORMAL_AI_BASE_URL: 'http://127.0.0.1:18080/api/openai/v1',
     LINK_ASSISTANT_AGENT_CONFIG_CONTENT: '{}',
@@ -296,15 +306,17 @@ describe('model_resolved emission', () => {
     expect(event.requested).toBeNull();
     expect(event.source).toBe('default');
     expect(event.providerID).toBe('kilo');
-    expect(event.modelID).toBe('nemotron-3-ultra-free');
+    expect(event.modelID).toBe('nemotron-3.5-super-vl-free');
     expect(event.matchesRequest).toBe(true);
   });
 
   for (const selector of [
+    'kilo/nemotron-3-ultra-free',
+    'nemotron-3-ultra-free',
     'kilo/nemotron-3-super-free',
     'nemotron-3-super-free',
   ]) {
-    test(`deprecated ${selector} resolves to kilo/nemotron-3-ultra-free (#335)`, async () => {
+    test(`deprecated ${selector} resolves to kilo/nemotron-3.5-super-vl-free (#335)`, async () => {
       const result = await runParseModelConfig({
         selector,
         argv: { 'compact-json': true },
@@ -315,7 +327,7 @@ describe('model_resolved emission', () => {
       const [event] = result.events;
       expect(event.requested).toBe(selector);
       expect(event.providerID).toBe('kilo');
-      expect(event.modelID).toBe('nemotron-3-ultra-free');
+      expect(event.modelID).toBe('nemotron-3.5-super-vl-free');
       expect(event.source).toBe('cli');
       // The run uses a different model than the one named, and says so.
       expect(event.matchesRequest).toBe(false);

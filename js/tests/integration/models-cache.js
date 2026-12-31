@@ -89,9 +89,12 @@ describe('ModelsDev module', () => {
     await Instance.provide({
       directory: process.cwd(),
       fn: async () => {
-        const model = await Provider.getModel('kilo', 'nemotron-3-ultra-free');
+        const model = await Provider.getModel(
+          'kilo',
+          'nemotron-3.5-super-vl-free'
+        );
         expect(model.language.modelId).toBe(
-          'nvidia/nemotron-3-ultra-550b-a55b:free'
+          'nvidia/nemotron-3.5-super-vl:free'
         );
         expect(model.info.cost.input).toBe(0);
       },
