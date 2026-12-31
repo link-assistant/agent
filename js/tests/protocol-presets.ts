@@ -119,10 +119,7 @@ test('Pi RPC responds to ids and streams user and assistant lifecycles', async (
     frames
       .filter((f) => f.type === 'agent_end')
       .map((f) => f.messages.map((m) => m.role))
-  ).toEqual([
-    ['user', 'assistant'],
-    ['user', 'assistant'],
-  ]);
+  ).toEqual([['user', 'assistant', 'user', 'assistant']]);
 }, 15000);
 for (const base of ['opencode', 'codex', 'pi']) {
   test(
@@ -277,6 +274,11 @@ test('Pi streams incremental tool arguments and exactly one execution per call',
   expect(frames.filter((f) => f.type === 'tool_execution_start')).toHaveLength(
     1
   );
+  expect(
+    frames.findIndex(
+      (f) => f.type === 'message_end' && f.message.role === 'assistant'
+    )
+  ).toBeLessThan(frames.findIndex((f) => f.type === 'tool_execution_start'));
   expect(frames.at(-1).messages.at(-1)).toMatchObject({
     role: 'toolResult',
     toolCallId: 'c',
@@ -312,7 +314,8 @@ test('steering joins the active loop while follow-ups wait, and abort leaves std
     ends.map((f) =>
       f.messages.filter((m) => m.role === 'user').map((m) => m.content[0].text)
     )
-  ).toEqual([['first', 'second'], ['last']]);
+  ).toEqual([['first', 'second', 'last']]);
+  expect(frames.filter((f) => f.type === 'turn_end')).toHaveLength(3);
   const interrupted = await run(
     'pi',
     lines(

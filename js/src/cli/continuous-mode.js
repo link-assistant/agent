@@ -427,8 +427,8 @@ async function runStream(
             error: errorText(error),
           });
         } finally {
-          handler.finish?.();
           await waitForOutput();
+          handler.finish?.(pending[0]);
         }
       }
       busy = false;
@@ -506,6 +506,10 @@ async function runStream(
     }
 
     signalHandler = () => {
+      outputStatus(
+        { type: 'status', message: 'Received SIGINT. Shutting down...' },
+        compactJson
+      );
       stop = true;
       interrupted = busy;
       pending.length = 0;

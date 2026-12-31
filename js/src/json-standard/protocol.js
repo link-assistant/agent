@@ -101,12 +101,25 @@ export function createProtocolHandler(
     streaming: true,
     output,
     begin(request) {
+      if (active && base === 'pi') {
+        adapter.steer(request);
+        return;
+      }
       streamed.clear();
       active = true;
       failed = false;
       adapter?.begin(sessionID, request);
     },
-    finish() {
+    finish(next) {
+      // An explicit Pi follow-up starts another turn within this run.
+      if (
+        base === 'pi' &&
+        !failed &&
+        (next?.inputType === 'follow_up' ||
+          next?.parsed?.streamingBehavior === 'followUp')
+      ) {
+        return;
+      }
       if (active) {
         output({ type: 'session_idle', sessionID, timestamp: Date.now() });
       }

@@ -15,7 +15,9 @@ function piUsage(tokens = {}, cost = 0) {
 
 export function piEvents(emit) {
   let messages, message, model, toolResults, indices;
-  const executing = new Set();
+  // The SDK runs tools before step_finish. Pi ends the assistant first.
+  // Keep at most one progress snapshot per call while its arguments stream.
+  const executing = new Map();
   let turnOpen = false;
   function start(timestamp) {
     if (message) {
@@ -51,6 +53,38 @@ export function piEvents(emit) {
       return;
     }
     emit({ type: 'message_end', message });
+    for (const { call, progress, completed } of executing.values()) {
+      emit({ type: 'tool_execution_start', ...call });
+      if (progress) {
+        emit({
+          type: 'tool_execution_update',
+          ...call,
+          partialResult: progress,
+        });
+      }
+      if (completed) {
+        const { result, isError, timestamp } = completed;
+        const { toolCallId, toolName } = call;
+        emit({
+          type: 'tool_execution_end',
+          toolCallId,
+          toolName,
+          result,
+          isError,
+        });
+        const toolResult = {
+          role: 'toolResult',
+          toolCallId,
+          toolName,
+          ...result,
+          isError,
+          timestamp,
+        };
+        toolResults.push(toolResult);
+        emit({ type: 'message_start', message: toolResult });
+        emit({ type: 'message_end', message: toolResult });
+      }
+    }
     messages.push(message, ...toolResults);
     emit({ type: 'turn_end', message, toolResults });
     turnOpen = false;
@@ -75,7 +109,11 @@ export function piEvents(emit) {
         if (p.type === 'text') {
           return [{ type: 'text', text: p.text }];
         }
-        if (p.type === 'file' && p.url.startsWith('data:')) {
+        if (
+          p.type === 'file' &&
+          p.mime.startsWith('image/') &&
+          p.url.startsWith('data:')
+        ) {
           return [
             { type: 'image', data: p.url.split(',')[1], mimeType: p.mime },
           ];
@@ -162,11 +200,10 @@ export function piEvents(emit) {
           return;
         }
         if (!executing.has(part.id)) {
-          executing.add(part.id);
+          executing.set(part.id, { call });
           const toolCall = message.content[contentIndex];
           toolCall.arguments = state.input;
           update({ type: 'toolcall_end', contentIndex, toolCall });
-          emit({ type: 'tool_execution_start', ...call });
         }
         const isError = state.status === 'error';
         const content = [
@@ -187,25 +224,11 @@ export function piEvents(emit) {
           }
         }
         const result = { content, details: state.metadata };
+        const entry = executing.get(part.id);
         if (done) {
-          emit({ type: 'tool_execution_end', ...call, result, isError });
-          const toolResult = {
-            role: 'toolResult',
-            toolCallId,
-            toolName,
-            ...result,
-            isError,
-            timestamp,
-          };
-          toolResults.push(toolResult);
-          emit({ type: 'message_start', message: toolResult });
-          emit({ type: 'message_end', message: toolResult });
+          entry.completed = { result, isError, timestamp };
         } else if (state.metadata) {
-          emit({
-            type: 'tool_execution_update',
-            ...call,
-            partialResult: result,
-          });
+          entry.progress = result;
         }
       }
     },
