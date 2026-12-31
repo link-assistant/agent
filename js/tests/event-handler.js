@@ -365,3 +365,35 @@ describe('stream-json tool lifecycle (issue #310)', () => {
     expect(emptyResult.output).toBe('Tool execution failed');
   });
 });
+
+test('only completed reasoning from the active session is emitted (#356)', () => {
+  const outputs = [];
+  const part = {
+    type: 'reasoning',
+    sessionID: 'ses_active',
+    messageID: 'msg_reasoning',
+    id: 'prt_reasoning',
+    text: 'Check the result.',
+    time: { start: 1, end: 2 },
+    metadata: { provider: { token: 'opaque' } },
+  };
+  for (const update of [
+    { ...part, time: { start: 1 } },
+    { ...part, sessionID: 'ses_other' },
+    part,
+  ]) {
+    outputBusEvent({
+      event: { type: 'message.part.updated', properties: { part: update } },
+      sessionID: part.sessionID,
+      eventHandler: { output: (event) => outputs.push(event) },
+    });
+  }
+  expect(outputs).toEqual([
+    {
+      type: 'reasoning',
+      sessionID: part.sessionID,
+      timestamp: expect.any(Number),
+      part,
+    },
+  ]);
+});

@@ -45,9 +45,10 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
     })
     .option('output-format', {
       type: 'string',
+      alias: 'format',
       description:
-        'Claude-compatible output format alias: "json" (OpenCode JSON) or "stream-json" (Claude NDJSON)',
-      choices: ['json', 'stream-json'],
+        'Event format: "json" (OpenCode), "lino" (Links Notation) or "stream-json" (Claude NDJSON)',
+      choices: ['json', 'lino', 'stream-json'],
     })
     .option('input-format', {
       type: 'string',
@@ -162,7 +163,10 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
           if (argv.outputFormat === 'stream-json') {
             argv['json-standard'] = 'claude';
             argv.jsonStandard = 'claude';
-          } else if (argv.outputFormat === 'json') {
+          } else if (
+            argv.outputFormat === 'json' ||
+            argv.outputFormat === 'lino'
+          ) {
             argv['json-standard'] = 'opencode';
             argv.jsonStandard = 'opencode';
           }

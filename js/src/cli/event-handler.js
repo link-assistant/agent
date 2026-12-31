@@ -84,9 +84,12 @@ export function outputBusEvent({
       });
     }
 
-    if (part.type === 'text' && part.time?.end) {
+    if (
+      (part.type === 'text' || part.type === 'reasoning') &&
+      typeof part.time?.end === 'number'
+    ) {
       eventHandler.output({
-        type: 'text',
+        type: part.type,
         timestamp: Date.now(),
         sessionID,
         part,

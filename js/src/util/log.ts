@@ -1,4 +1,5 @@
 import path from 'path';
+import { formatEventLine } from '../cli/event-format';
 import fs from 'fs/promises';
 import { Global } from '../global';
 import z from 'zod';
@@ -97,8 +98,13 @@ export namespace Log {
   let write = (msg: any) => {}; // Placeholder, set in init
   let fileWrite = (msg: any) => {}; // Placeholder, set in init
 
-  // Initialize log-lazy for controlling lazy log execution
-  let lazyLogInstance = makeLog({ level: 0 }); // Start disabled
+  // The callbacks below already write the record. Printing their return
+  // values would insert empty lines between events in the CLI stream.
+  const noop = () => {};
+  const lazyLogInstance = makeLog({
+    level: 0,
+    log: { debug: noop, info: noop, warn: noop, error: noop },
+  });
 
   export async function init(options: Options) {
     if (options.level) level = options.level;
@@ -113,14 +119,11 @@ export namespace Log {
     // See: https://github.com/link-assistant/agent/issues/227
     if (isVerbose() || options.print) {
       // Enable all levels for lazy logging when verbose
-      lazyLogInstance = makeLog({
-        level: levels.debug | levels.info | levels.warn | levels.error,
-      });
+      lazyLogInstance.level =
+        levels.debug | levels.info | levels.warn | levels.error;
     } else {
       // Enable info, warn, error by default for JSON output consistency
-      lazyLogInstance = makeLog({
-        level: levels.info | levels.warn | levels.error,
-      });
+      lazyLogInstance.level = levels.info | levels.warn | levels.error;
     }
 
     // Output logs to stdout by default for JSON formatting consistency
@@ -144,7 +147,7 @@ export namespace Log {
     // Always write to stdout for JSON output consistency
     // Also write to file for debugging purposes
     write = async (msg: any) => {
-      process.stdout.write(msg);
+      process.stdout.write(formatEventLine(msg));
       fileWrite(msg);
     };
   }
@@ -378,12 +381,11 @@ export namespace Log {
     if (isVerbose()) {
       jsonOutput = true;
       // Use stdout for verbose output (following Unix conventions)
-      write = (msg: any) => process.stdout.write(msg);
-      lazyLogInstance = makeLog({
-        level: levels.debug | levels.info | levels.warn | levels.error,
-      });
+      write = (msg: any) => process.stdout.write(formatEventLine(msg));
+      lazyLogInstance.level =
+        levels.debug | levels.info | levels.warn | levels.error;
     } else {
-      lazyLogInstance = makeLog({ level: 0 });
+      lazyLogInstance.level = 0;
     }
   }
 
