@@ -1,0 +1,2 @@
+::error file=.github/workflows/rerun-unacquired.yml::no 'pipeline-status' job: this workflow has no terminal status gate
+::error file=.github/workflows/javascript-first-example.yml::no 'pipeline-status' job: this workflow has no terminal status gate

@@ -1,0 +1,64 @@
+
+Packed Agent with web-tree-sitter@0.25.10
+bun install v1.5.0 (9749a871a)
+
++ @link-assistant/agent@/tmp/agent-tree-sitter-g7aAus/link-assistant-agent-0.32.0.tgz
+
+326 packages installed [311.00ms]
+
+Blocked 2 postinstalls. Run `bun pm untrusted` for details.
+Resolving dependencies
+Resolved, downloaded and extracted [1]
+Saved lockfile
+bun test v1.5.0 (9749a871a)
+
+tests/tool_bash.js:
+(pass) tool bash parity with Rust port > tool name is a stable lower-case identifier [0.28ms]
+(pass) bash tool command execution > uses command-stream for the shipped bash tool [0.12ms]
+(pass) bash tool command execution > preserves shell syntax, stdout, stderr, and exit metadata [31.35ms]
+(pass) bash tool command execution > runs commands in the platform shell, not command-stream builtins [2.18ms]
+(pass) bash tool command execution > runs commands in the selected shell, not /bin/sh [2.63ms]
+(pass) bash tool command execution > streams metadata while the command is still running [175.39ms]
+(pass) bash tool command execution > truncates long output keeping its end [19.37ms]
+(pass) bash tool command execution > timeout stops the process tree and retains the timeout suffix [2520.85ms]
+(pass) bash tool command execution > caller abort stops the process tree and retains the abort suffix [594.26ms]
+(pass) bash parser and permission enforcement > initializes the real WASM parser before running an allowed command [30.69ms]
+(pass) bash parser and permission enforcement > rejects a denied command node in echo allowed && touch denied before executing [2.03ms]
+(pass) bash parser and permission enforcement > rejects a denied command node in echo "$(touch denied)" before executing [1.72ms]
+
+ 12 pass
+ 0 fail
+ 34 expect() calls
+Ran 12 tests across 1 file. [3.43s]
+
+Packed Agent with web-tree-sitter@0.27.3
+bun install v1.5.0 (9749a871a)
+
++ @link-assistant/agent@/tmp/agent-tree-sitter-g7aAus/link-assistant-agent-0.32.0.tgz
+
+326 packages installed [328.00ms]
+
+Blocked 2 postinstalls. Run `bun pm untrusted` for details.
+Resolving dependencies
+Resolved, downloaded and extracted [1]
+Saved lockfile
+bun test v1.5.0 (9749a871a)
+
+tests/tool_bash.js:
+(pass) tool bash parity with Rust port > tool name is a stable lower-case identifier [0.18ms]
+(pass) bash tool command execution > uses command-stream for the shipped bash tool [0.09ms]
+(pass) bash tool command execution > preserves shell syntax, stdout, stderr, and exit metadata [21.03ms]
+(pass) bash tool command execution > runs commands in the platform shell, not command-stream builtins [1.83ms]
+(pass) bash tool command execution > runs commands in the selected shell, not /bin/sh [1.39ms]
+(pass) bash tool command execution > streams metadata while the command is still running [178.32ms]
+(pass) bash tool command execution > truncates long output keeping its end [20.24ms]
+(pass) bash tool command execution > timeout stops the process tree and retains the timeout suffix [2519.10ms]
+(pass) bash tool command execution > caller abort stops the process tree and retains the abort suffix [583.67ms]
+(pass) bash parser and permission enforcement > initializes the real WASM parser before running an allowed command [23.97ms]
+(pass) bash parser and permission enforcement > rejects a denied command node in echo allowed && touch denied before executing [1.44ms]
+(pass) bash parser and permission enforcement > rejects a denied command node in echo "$(touch denied)" before executing [0.96ms]
+
+ 12 pass
+ 0 fail
+ 34 expect() calls
+Ran 12 tests across 1 file. [3.40s]

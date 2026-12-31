@@ -1,0 +1,367 @@
+{
+  "@agentclientprotocol/sdk": {
+    "wanted": "2.16.1",
+    "latest": "2.16.1",
+    "dependent": "js"
+  },
+  "@ai-sdk/alibaba": {
+    "wanted": "2.0.111",
+    "latest": "2.0.111",
+    "dependent": "js"
+  },
+  "@ai-sdk/amazon-bedrock": {
+    "wanted": "5.0.173",
+    "latest": "5.0.173",
+    "dependent": "js"
+  },
+  "@ai-sdk/anthropic": {
+    "wanted": "4.0.129",
+    "latest": "4.0.129",
+    "dependent": "js"
+  },
+  "@ai-sdk/azure": {
+    "wanted": "4.0.153",
+    "latest": "4.0.153",
+    "dependent": "js"
+  },
+  "@ai-sdk/cerebras": {
+    "wanted": "3.0.113",
+    "latest": "3.0.113",
+    "dependent": "js"
+  },
+  "@ai-sdk/cohere": {
+    "wanted": "4.0.104",
+    "latest": "4.0.104",
+    "dependent": "js"
+  },
+  "@ai-sdk/deepinfra": {
+    "wanted": "3.0.114",
+    "latest": "3.0.114",
+    "dependent": "js"
+  },
+  "@ai-sdk/deepseek": {
+    "wanted": "3.0.105",
+    "latest": "3.0.105",
+    "dependent": "js"
+  },
+  "@ai-sdk/fireworks": {
+    "wanted": "3.0.116",
+    "latest": "3.0.116",
+    "dependent": "js"
+  },
+  "@ai-sdk/gateway": {
+    "wanted": "4.0.183",
+    "latest": "4.0.183",
+    "dependent": "js"
+  },
+  "@ai-sdk/google": {
+    "wanted": "4.0.150",
+    "latest": "4.0.150",
+    "dependent": "js"
+  },
+  "@ai-sdk/google-vertex": {
+    "wanted": "5.0.174",
+    "latest": "5.0.174",
+    "dependent": "js"
+  },
+  "@ai-sdk/groq": {
+    "wanted": "4.0.102",
+    "latest": "4.0.102",
+    "dependent": "js"
+  },
+  "@ai-sdk/mcp": {
+    "wanted": "2.0.122",
+    "latest": "2.0.122",
+    "dependent": "js"
+  },
+  "@ai-sdk/mistral": {
+    "wanted": "4.0.107",
+    "latest": "4.0.107",
+    "dependent": "js"
+  },
+  "@ai-sdk/openai": {
+    "wanted": "4.0.145",
+    "latest": "4.0.145",
+    "dependent": "js"
+  },
+  "@ai-sdk/openai-compatible": {
+    "wanted": "3.0.112",
+    "latest": "3.0.112",
+    "dependent": "js"
+  },
+  "@ai-sdk/perplexity": {
+    "wanted": "5.0.55",
+    "latest": "5.0.55",
+    "dependent": "js"
+  },
+  "@ai-sdk/provider": {
+    "wanted": "4.0.43",
+    "latest": "4.0.43",
+    "dependent": "js"
+  },
+  "@ai-sdk/togetherai": {
+    "wanted": "3.0.115",
+    "latest": "3.0.115",
+    "dependent": "js"
+  },
+  "@ai-sdk/xai": {
+    "wanted": "5.0.70",
+    "latest": "5.0.70",
+    "dependent": "js"
+  },
+  "@clack/prompts": {
+    "wanted": "1.9.1",
+    "latest": "1.9.1",
+    "dependent": "js"
+  },
+  "@hono/standard-validator": {
+    "wanted": "0.4.3",
+    "latest": "0.4.3",
+    "dependent": "js"
+  },
+  "@hono/zod-validator": {
+    "wanted": "0.9.4",
+    "latest": "0.9.4",
+    "dependent": "js"
+  },
+  "@modelcontextprotocol/sdk": {
+    "wanted": "1.32.3",
+    "latest": "1.32.3",
+    "dependent": "js"
+  },
+  "@octokit/graphql": {
+    "wanted": "9.0.6",
+    "latest": "9.0.6",
+    "dependent": "js"
+  },
+  "@octokit/rest": {
+    "wanted": "22.0.1",
+    "latest": "22.0.1",
+    "dependent": "js"
+  },
+  "@openauthjs/openauth": {
+    "wanted": "0.4.3",
+    "latest": "0.4.3",
+    "dependent": "js"
+  },
+  "@opencode-ai/sdk": {
+    "wanted": "1.19.6",
+    "latest": "1.19.6",
+    "dependent": "js"
+  },
+  "@openrouter/ai-sdk-provider": {
+    "wanted": "3.1.0",
+    "latest": "3.1.0",
+    "dependent": "js"
+  },
+  "@opentui/core": {
+    "wanted": "0.8.4",
+    "latest": "0.9.19",
+    "dependent": "js"
+  },
+  "@opentui/solid": {
+    "wanted": "0.8.4",
+    "latest": "0.9.19",
+    "dependent": "js"
+  },
+  "@parcel/watcher": {
+    "wanted": "2.6.0",
+    "latest": "2.6.0",
+    "dependent": "js"
+  },
+  "@solid-primitives/event-bus": {
+    "wanted": "1.1.6",
+    "latest": "3.0.0",
+    "dependent": "js"
+  },
+  "@standard-community/standard-json": {
+    "wanted": "0.4.1",
+    "latest": "0.4.1",
+    "dependent": "js"
+  },
+  "@standard-community/standard-openapi": {
+    "wanted": "0.2.13",
+    "latest": "0.2.13",
+    "dependent": "js"
+  },
+  "@zip.js/zip.js": {
+    "wanted": "2.32.0",
+    "latest": "2.32.0",
+    "dependent": "js"
+  },
+  "ai": {
+    "wanted": "7.1.23",
+    "latest": "7.1.23",
+    "dependent": "js"
+  },
+  "ajv": {
+    "wanted": "8.21.0",
+    "latest": "8.21.0",
+    "dependent": "js"
+  },
+  "ajv-formats": {
+    "wanted": "3.0.1",
+    "latest": "3.0.1",
+    "dependent": "js"
+  },
+  "chokidar": {
+    "wanted": "6.0.1",
+    "latest": "6.0.1",
+    "dependent": "js"
+  },
+  "clipboardy": {
+    "wanted": "5.3.2",
+    "latest": "5.3.2",
+    "dependent": "js"
+  },
+  "command-stream": {
+    "wanted": "3.4.0",
+    "latest": "4.1.0",
+    "dependent": "js"
+  },
+  "decimal.js": {
+    "wanted": "10.6.0",
+    "latest": "10.6.0",
+    "dependent": "js"
+  },
+  "diff": {
+    "wanted": "9.0.0",
+    "latest": "10.0.1",
+    "dependent": "js"
+  },
+  "fuzzysort": {
+    "wanted": "4.1.0",
+    "latest": "4.1.0",
+    "dependent": "js"
+  },
+  "glob": {
+    "wanted": "15.0.20",
+    "latest": "15.0.20",
+    "dependent": "js"
+  },
+  "google-auth-library": {
+    "wanted": "11.4.1",
+    "latest": "11.4.1",
+    "dependent": "js"
+  },
+  "gpt-tokenizer": {
+    "wanted": "4.1.2",
+    "latest": "4.1.2",
+    "dependent": "js"
+  },
+  "gray-matter": {
+    "wanted": "4.0.3",
+    "latest": "4.0.3",
+    "dependent": "js"
+  },
+  "hono": {
+    "wanted": "4.13.28",
+    "latest": "5.0.7",
+    "dependent": "js"
+  },
+  "hono-openapi": {
+    "wanted": "1.7.0",
+    "latest": "1.7.0",
+    "dependent": "js"
+  },
+  "ignore": {
+    "wanted": "7.0.18",
+    "latest": "7.0.18",
+    "dependent": "js"
+  },
+  "jsonc-parser": {
+    "wanted": "3.3.1",
+    "latest": "3.3.1",
+    "dependent": "js"
+  },
+  "links-notation": {
+    "wanted": "0.32.0",
+    "latest": "0.36.0",
+    "dependent": "js"
+  },
+  "lino-arguments": {
+    "wanted": "0.4.1",
+    "latest": "0.4.1",
+    "dependent": "js"
+  },
+  "lino-objects-codec": {
+    "wanted": "0.9.6",
+    "latest": "1.3.6",
+    "dependent": "js"
+  },
+  "log-lazy": {
+    "wanted": "1.1.0",
+    "latest": "1.1.0",
+    "dependent": "js"
+  },
+  "minimatch": {
+    "wanted": "11.0.31",
+    "latest": "11.0.31",
+    "dependent": "js"
+  },
+  "remeda": {
+    "wanted": "2.62.4",
+    "latest": "2.62.4",
+    "dependent": "js"
+  },
+  "solid-js": {
+    "wanted": "1.9.21",
+    "latest": "2.0.6",
+    "dependent": "js"
+  },
+  "strip-ansi": {
+    "wanted": "7.2.0",
+    "latest": "8.0.0",
+    "dependent": "js"
+  },
+  "test-anywhere": {
+    "wanted": "0.9.1",
+    "latest": "0.9.1",
+    "dependent": "js"
+  },
+  "tree-sitter-bash": {
+    "wanted": "0.25.1",
+    "latest": "0.25.1",
+    "dependent": "js"
+  },
+  "turndown": {
+    "wanted": "7.2.5",
+    "latest": "7.2.5",
+    "dependent": "js"
+  },
+  "ulid": {
+    "wanted": "3.0.2",
+    "latest": "3.0.2",
+    "dependent": "js"
+  },
+  "vscode-jsonrpc": {
+    "wanted": "10.0.2",
+    "latest": "10.0.2",
+    "dependent": "js"
+  },
+  "vscode-languageserver-types": {
+    "wanted": "3.18.6",
+    "latest": "3.18.6",
+    "dependent": "js"
+  },
+  "web-tree-sitter": {
+    "wanted": "0.25.10",
+    "latest": "0.27.3",
+    "dependent": "js"
+  },
+  "xdg-basedir": {
+    "wanted": "5.1.0",
+    "latest": "5.1.0",
+    "dependent": "js"
+  },
+  "yargs": {
+    "wanted": "18.2.1",
+    "latest": "18.2.1",
+    "dependent": "js"
+  },
+  "zod": {
+    "wanted": "4.6.7",
+    "latest": "4.6.7",
+    "dependent": "js"
+  }
+}

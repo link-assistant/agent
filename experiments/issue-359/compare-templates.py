@@ -34,6 +34,7 @@ EQUIVALENTS = {
     "smoke-test-package": "js",
     "docs": "workflows",
     "check-dependabot-health": "dependency-freshness",
+    "dependabot-health": "dependency-freshness",
 }
 
 
