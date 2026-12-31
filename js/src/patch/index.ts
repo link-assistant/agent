@@ -107,6 +107,7 @@ export namespace Patch {
       // Check for move directive
       if (nextIdx < lines.length && lines[nextIdx].startsWith('*** Move to:')) {
         movePath = lines[nextIdx].slice('*** Move to:'.length).trim();
+        if (!movePath) throw new Error('Invalid move destination');
         nextIdx++;
       }
 
@@ -147,7 +148,7 @@ export namespace Patch {
             break;
           }
 
-          if (changeLine.startsWith(' ')) {
+          if (changeLine === '' || changeLine.startsWith(' ')) {
             // Keep line - appears in both old and new
             const content = changeLine.substring(1);
             oldLines.push(content);
@@ -158,11 +159,15 @@ export namespace Patch {
           } else if (changeLine.startsWith('+')) {
             // Add line - only in new
             newLines.push(changeLine.substring(1));
+          } else {
+            throw new Error('Invalid patch line ' + (i + 1));
           }
 
           i++;
         }
 
+        if (!oldLines.length && !newLines.length)
+          throw new Error('Invalid empty update hunk');
         chunks.push({
           old_lines: oldLines,
           new_lines: newLines,
@@ -170,7 +175,7 @@ export namespace Patch {
           is_end_of_file: isEndOfFile || undefined,
         });
       } else {
-        i++;
+        throw new Error('Invalid update header at line ' + (i + 1));
       }
     }
 
@@ -185,9 +190,9 @@ export namespace Patch {
     let i = startIdx;
 
     while (i < lines.length && !lines[i].startsWith('***')) {
-      if (lines[i].startsWith('+')) {
-        content += lines[i].substring(1) + '\n';
-      }
+      if (!lines[i].startsWith('+'))
+        throw new Error('Invalid add line ' + (i + 1));
+      content += lines[i].substring(1) + '\n';
       i++;
     }
 
@@ -215,10 +220,7 @@ export namespace Patch {
 
     while (i < endIdx) {
       const header = parsePatchHeader(lines, i);
-      if (!header) {
-        i++;
-        continue;
-      }
+      if (!header) throw new Error('Invalid patch header at line ' + (i + 1));
 
       if (lines[i].startsWith('*** Add File:')) {
         const { content, nextIdx } = parseAddFileContent(lines, header.nextIdx);
@@ -321,15 +323,10 @@ export namespace Patch {
 
   export function deriveNewContentsFromChunks(
     filePath: string,
-    chunks: UpdateFileChunk[]
+    chunks: UpdateFileChunk[],
+    originalContent: string = require('fs').readFileSync(filePath, 'utf-8')
   ): ApplyPatchFileUpdate {
-    // Read original file content
-    let originalContent: string;
-    try {
-      originalContent = require('fs').readFileSync(filePath, 'utf-8');
-    } catch (error) {
-      throw new Error(`Failed to read file ${filePath}: ${error}`);
-    }
+    if (!chunks.length) return { content: originalContent, unified_diff: '' };
 
     const bom = originalContent.startsWith('\uFEFF') ? '\uFEFF' : '';
     const ending = originalContent.includes('\r\n') ? '\r\n' : '\n';
@@ -415,7 +412,13 @@ export namespace Patch {
         if (newSlice.length > 0 && newSlice[newSlice.length - 1] === '') {
           newSlice = newSlice.slice(0, -1);
         }
-        found = seekSequence(originalLines, pattern, lineIndex);
+        found = seekSequence(
+          originalLines,
+          pattern,
+          chunk.is_end_of_file
+            ? Math.max(lineIndex, originalLines.length - pattern.length)
+            : lineIndex
+        );
       }
 
       if (found !== -1) {
@@ -438,21 +441,16 @@ export namespace Patch {
     lines: string[],
     replacements: Array<[number, number, string[]]>
   ): string[] {
-    // Apply replacements in reverse order to avoid index shifting
-    const result = [...lines];
-
-    for (let i = replacements.length - 1; i >= 0; i--) {
-      const [startIdx, oldLen, newSegment] = replacements[i];
-
-      // Remove old lines
-      result.splice(startIdx, oldLen);
-
-      // Insert new lines
-      for (let j = 0; j < newSegment.length; j++) {
-        result.splice(startIdx + j, 0, newSegment[j]);
-      }
+    // One pass avoids repeatedly shifting the entire tail for each inserted line.
+    const result: string[] = [];
+    let cursor = 0;
+    for (const [start, count, segment] of replacements) {
+      if (start < cursor) throw new Error('Overlapping update hunks');
+      while (cursor < start) result.push(lines[cursor++]);
+      for (const line of segment) result.push(line);
+      cursor += count;
     }
-
+    while (cursor < lines.length) result.push(lines[cursor++]);
     return result;
   }
 

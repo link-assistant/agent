@@ -7,7 +7,6 @@ import { Bus } from '../bus';
 import { FileWatcher } from '../file/watcher';
 import { Instance } from '../project/instance';
 import { Patch } from '../patch';
-import { Filesystem } from '../util/filesystem';
 import { Permission } from '../permission';
 import { createTwoFilesPatch } from 'diff';
 
@@ -72,27 +71,26 @@ async function apply(hunks: Patch.Hunk[], ctx: Tool.Context) {
     const filePath = path.resolve(Instance.directory, hunk.path);
 
     switch (hunk.type) {
-      case 'add':
-        if (hunk.type === 'add') {
-          const oldContent = '';
-          const newContent = hunk.contents;
-          const diff = createTwoFilesPatch(
-            filePath,
-            filePath,
-            oldContent,
-            newContent
-          );
+      case 'add': {
+        const oldContent = '';
+        const newContent = hunk.contents;
+        const diff = createTwoFilesPatch(
+          filePath,
+          filePath,
+          oldContent,
+          newContent
+        );
 
-          fileChanges.push({
-            filePath,
-            oldContent,
-            newContent,
-            type: 'add',
-          });
+        fileChanges.push({
+          filePath,
+          oldContent,
+          newContent,
+          type: 'add',
+        });
 
-          totalDiff += diff + '\n';
-        }
+        totalDiff += diff + '\n';
         break;
+      }
 
       case 'update':
         if (!hunk.chunks.length && !hunk.move_path)
@@ -113,7 +111,8 @@ async function apply(hunks: Patch.Hunk[], ctx: Tool.Context) {
         try {
           const fileUpdate = Patch.deriveNewContentsFromChunks(
             filePath,
-            hunk.chunks
+            hunk.chunks,
+            oldContent
           );
           newContent = fileUpdate.content;
         } catch (error) {

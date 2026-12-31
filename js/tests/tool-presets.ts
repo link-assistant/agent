@@ -128,6 +128,16 @@ test('Codex patch handles adds, context, EOF, failed preflight and deletion', ()
       expect(await Bun.file(path.join(dir, 'missing')).exists()).toBe(false);
       expect(await Bun.file(name).exists()).toBe(true);
     }
+    await expect(
+      patch('*** Delete File: a\n*** Add File: b\nmissing plus')
+    ).rejects.toThrow(/Invalid/);
+    await expect(
+      patch('*** Update File: a\n@@\n-first\ninvalid line')
+    ).rejects.toThrow(/Invalid/);
+    await expect(
+      patch('*** Delete File: a\n*** Wrong File: c')
+    ).rejects.toThrow(/Invalid/);
+    expect(await readFile(name, 'utf8')).toBe('first\nend\n');
     await patch('*** Delete File: a');
     expect(await Bun.file(name).exists()).toBe(false);
   }));
@@ -156,3 +166,18 @@ test.skipIf(process.platform === 'win32')(
     }),
   6000
 );
+
+test('patch uses the approved snapshot and moves unchanged bytes without adding a newline', () =>
+  workspace(async (dir) => {
+    const from = path.join(dir, 'original');
+    await writeFile(from, '\ufeffhead\r\ntail');
+    const patch = (body: string) =>
+      invoke('codex', 'apply_patch', {
+        input: '*** Begin Patch\n' + body + '\n*** End Patch',
+      });
+    await patch('*** Update File: original\n*** Move to: moved');
+    const file = path.join(dir, 'moved');
+    expect(await readFile(file, 'utf8')).toBe('\ufeffhead\r\ntail');
+    await patch('*** Update File: moved\n@@\n head\n-tail\n+updated');
+    expect(await readFile(file, 'utf8')).toBe('\ufeffhead\r\nupdated\r\n');
+  }));
