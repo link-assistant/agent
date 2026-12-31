@@ -963,7 +963,9 @@ async function main() {
         }
         if (argv.protocol) {
           configureWire(argv.protocol, config.verbose);
-          if (argv.wireFormat === 'lino') argv['input-format'] = 'lino';
+          if (argv.wireFormat === 'lino') {
+            argv['input-format'] = 'lino';
+          }
           argv['json-standard'] = 'opencode';
         }
 
