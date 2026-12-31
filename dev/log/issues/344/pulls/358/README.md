@@ -96,14 +96,16 @@ Paths below are relative to `js/` unless otherwise specified.
 3. Run `bun test ./tests/protocol-presets.ts ./tests/tool-presets.ts
    ./tests/structured-output.ts ./tests/mcp-reliability.ts` for the
    subprocess, tool and provider cases. Tests use the echo model, a local
-   mock gateway and fixture servers. Keep stdin open until the first reply
-   in each native protocol to verify live Links Notation input and output.
+   mock gateway and fixture servers. On [Windows](https://github.com/link-assistant/agent/actions/runs/52933260191/job/163881482974)
+   all three Bun-to-Bun open-pipe cases timed out (workflow log lines 9307–9313)
+   while closed input passed. Use the independent Node client in
+   `examples/stream-lino.mjs` to hold stdin open through both answers
+   and verify the Bun CLI under the same deadline on all three platforms.
    Patch tests include a valid change followed by a malformed one and a
    move of a file without a final newline. Previously the first change
    could be applied alone and a move could add a newline. The tests now
    verify rejection before writing and byte preservation on a move.
-   These checks detect specific leaks
-   and edge cases. They cannot establish a universal bound on provider
+   These checks detect specific leaks and edge cases. They cannot establish a universal bound on provider
    libraries, intentional session history or every future upstream version.
 
 During verification the [drift check](https://github.com/link-assistant/agent/actions/runs/52929624177)

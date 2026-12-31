@@ -68,6 +68,12 @@ bun -e 'import {encodeLine} from "lino-objects-codec"; console.log(encodeLine({o
   agent --dry-run --protocol unified-codex --wire-format lino
 ```
 
+For a live round trip from a checkout, run
+`node examples/stream-lino.mjs pi` after installing dependencies in `js/`.
+The [Node client](../examples/stream-lino.mjs) sends a second prompt after
+the first answer and closes stdin only after the second answer. Replace
+`pi` with `opencode` or `codex` to try another event format.
+
 Decode each output line with `decodeLine({notation: line})` from the same
 package. Consume stdout and stderr concurrently. Validation failures are
 reported on stderr or as a correlated Pi error response. Following frames

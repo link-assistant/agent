@@ -415,63 +415,24 @@ for (const protocol of ['opencode', 'codex', 'pi']) {
   test(
     protocol + ' flushes an answer while stdin is still open',
     async () => {
-      const proc = Bun.spawn(
-        [
-          process.execPath,
-          'src/index.js',
-          '--dry-run',
-          '--no-server',
-          '--protocol',
-          protocol,
-          '--wire-format',
-          'lino',
-        ],
+      // Use a separate Node client to exercise a real pipe, independently of
+      // Bun.spawn's Windows stdin writer. The client sends EOF after both replies.
+      const client = Bun.spawn(
+        ['node', '../examples/stream-lino.mjs', protocol, process.execPath],
         {
           cwd: import.meta.dir + '/..',
-          stdin: 'pipe',
+          stdin: 'ignore',
           stdout: 'pipe',
           stderr: 'pipe',
         }
       );
-      const stderr = new Response(proc.stderr).text();
-      try {
-        const send = async (message: string) => {
-          proc.stdin.write(encodeLine({ obj: { message } }) + '\n');
-          await proc.stdin.flush();
-        };
-        await send('one');
-        const received: string[] = [];
-        const decoder = new TextDecoder();
-        let buffer = '';
-        for await (const data of proc.stdout) {
-          buffer += decoder.decode(data, { stream: true });
-          const records = buffer.split('\n');
-          buffer = records.pop()!;
-          for (const line of records) {
-            const frame: any = decodeLine({ notation: line });
-            const answer =
-              frame.type === 'text'
-                ? frame.part.text
-                : frame.type === 'item.completed'
-                  ? frame.item.text
-                  : frame.type === 'agent_end'
-                    ? frame.messages.at(-1).content[0].text
-                    : undefined;
-            if (!answer) continue;
-            received.push(answer);
-            if (received.length === 1) {
-              await send('two');
-              await proc.stdin.end();
-            }
-          }
-        }
-        expect(await proc.exited).toBe(0);
-        expect(await stderr).toBe('');
-        expect(received).toEqual(['one', 'two']);
-      } finally {
-        if (proc.exitCode === null) proc.kill();
-        await proc.exited;
-      }
+      const [code, out, err] = await Promise.all([
+        client.exited,
+        new Response(client.stdout).text(),
+        new Response(client.stderr).text(),
+      ]);
+      expect({ code, err }).toEqual({ code: 0, err: '' });
+      expect(JSON.parse(out)).toEqual(['one', 'two']);
     },
     15000
   );
