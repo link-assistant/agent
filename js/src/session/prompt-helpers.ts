@@ -1,3 +1,4 @@
+import { traceStream } from '../cli/stream-trace';
 import { Log } from '../util/log';
 import path from 'path';
 import z from 'zod';
@@ -105,8 +106,10 @@ export async function resolveSystemPrompt(input: {
       return base;
     })()
   );
+  traceStream('system.environment');
   system.push(...(await SystemPrompt.environment()));
   system.push(...(await SystemPrompt.custom()));
+  traceStream('system.ready');
 
   // max 2 system prompt messages for caching purposes
   const [first, ...rest] = system;

@@ -310,6 +310,7 @@ async function runStream(
         event.type === 'session.before_step' &&
         event.properties.sessionID === sessionID
       ) {
+        traceStream('step.begin');
         if (interrupted) {
           return SessionPrompt.cancel(sessionID);
         }
