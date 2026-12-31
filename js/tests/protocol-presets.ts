@@ -417,27 +417,19 @@ for (const protocol of ['opencode', 'codex', 'pi']) {
     async () => {
       // Use a separate Node client to exercise a real pipe, independently of
       // Bun.spawn's Windows stdin writer. The client sends EOF after both replies.
-      const trace = process.platform === 'win32' && !!process.env.CI;
       const client = Bun.spawn(
         ['node', '../examples/stream-lino.mjs', protocol, process.execPath],
         {
           cwd: import.meta.dir + '/..',
           stdin: 'ignore',
           stdout: 'pipe',
-          stderr: trace ? 'inherit' : 'pipe',
-          env: trace
-            ? {
-                ...process.env,
-                DEBUG_DUPLEX: '1',
-                LINK_ASSISTANT_AGENT_TRACE_STREAM: '1',
-              }
-            : process.env,
+          stderr: 'pipe',
         }
       );
       const [code, out, err] = await Promise.all([
         client.exited,
         new Response(client.stdout).text(),
-        trace ? '' : new Response(client.stderr).text(),
+        new Response(client.stderr).text(),
       ]);
       expect({ code, err }).toEqual({ code: 0, err: '' });
       expect(JSON.parse(out)).toEqual(['one', 'two']);

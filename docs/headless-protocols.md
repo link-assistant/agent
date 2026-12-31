@@ -136,3 +136,11 @@ presets default to `minimal`. Select `empty` to omit base instructions.
 `--system-message` or `--system-message-file` replaces the base. Append with
 `--append-system-message` or `--append-system-message-file`. Required
 provider authentication headers still apply.
+
+## Diagnose a stalled stream
+
+Set `LINK_ASSISTANT_AGENT_TRACE_STREAM=1` to log input, turn, snapshot and
+output milestones to stderr. Trace entries contain stage names, timestamps
+and optional sizes. They omit the prompt and tool contents. The default is
+off. For the example client, `DEBUG_DUPLEX=1` also shows received event
+types on stderr.

@@ -116,3 +116,24 @@ million-token context. Keep the old aliases with a warning and update the
 default and compaction cascade in both CLIs. Kilo marks the free model as
 eligible for training on prompts. The replacement passes the live catalogue
 checks without falling back to a paid model.
+
+## Windows input pipe investigation
+
+To reproduce, run `node examples/stream-lino.mjs pi` from a Git checkout
+with Bun on PATH. Keep stdin open until both answers arrive. The original
+test and [independent Node client](https://github.com/link-assistant/agent/actions/runs/52934707059/job/163886440318)
+both stalled on Windows. The [trace](https://github.com/link-assistant/agent/actions/runs/52935818901/job/163890068286)
+showed the first input and Pi's startup events reaching the client. No
+first step arrived. In the session processor, the first step waits for
+a Git snapshot. [Bun Shell](https://github.com/oven-sh/bun/blob/bun-v1.5.0/src/runtime/shell/interpreter.rs#L482-L502)
+duplicates stdin and [passes it to subprocesses](https://github.com/oven-sh/bun/blob/bun-v1.5.0/src/runtime/shell/IO.rs#L31-L35).
+This gave the snapshot commands access to the pending protocol pipe.
+
+Spawn Git with an argument array, explicitly ignore stdin for snapshots
+and file listing, and drain output and errors concurrently. Keep streaming
+the numstat output for large repositories. The [Windows rerun](https://github.com/link-assistant/agent/actions/runs/52937158087/job/163894511128)
+showed Git finishing before each response. The same two-answer tests
+finished in 1.27 s, 1.14 s and 1.11 s respectively for OpenCode, Codex
+and Pi with the original 15 s limit. All 1,301 Windows tests passed.
+`tests/snapshot.ts` exercises the separate Git object store and
+`tests/tool_grep.js` checks the shared line reader's caller.
