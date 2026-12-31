@@ -1,5 +1,11 @@
 # @link-assistant/agent
 
+## 0.31.0
+
+### Minor Changes
+
+- 6a165e1: Emit completed provider reasoning separately from answer text in JSON and Claude streams. Use `--format lino` or `--output-format lino` for one Links Notation record per event.
+
 ## 0.30.0
 
 ### Minor Changes
