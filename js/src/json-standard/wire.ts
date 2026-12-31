@@ -1,3 +1,4 @@
+import { traceStream } from '../cli/stream-trace';
 import { formatEventLine } from '../cli/event-format';
 
 export const protocols = [
@@ -31,6 +32,7 @@ export function waitForOutput() {
 
 export function writeFrame(record: object, stream = process.stdout) {
   const json = JSON.stringify(record) + '\n';
+  traceStream('frame.write', json.length);
   // stderr is already encoded by the CLI interceptor.
   if (
     !stream.write(stream === process.stderr ? json : formatEventLine(json)) &&
@@ -38,8 +40,10 @@ export function writeFrame(record: object, stream = process.stdout) {
     stream.writableNeedDrain &&
     !drain
   ) {
+    traceStream('stdout.blocked');
     drain = new Promise<void>((resolve) => {
       stream.once('drain', () => {
+        traceStream('stdout.drain');
         drain = undefined;
         resolve();
       });

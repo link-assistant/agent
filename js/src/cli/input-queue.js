@@ -1,3 +1,4 @@
+import { traceStream } from './stream-trace.ts';
 import { StringDecoder } from 'node:string_decoder';
 /**
  * Input queue for managing continuous stdin input.
@@ -390,6 +391,7 @@ export function createContinuousStdinReader(options = {}) {
 
   let timer;
   const handleData = (chunk) => {
+    traceStream('stdin.data', chunk.length);
     clearTimeout(timer);
     if (!isRunning) {
       return;
@@ -422,6 +424,7 @@ export function createContinuousStdinReader(options = {}) {
   };
 
   const handleEnd = () => {
+    traceStream('stdin.end');
     clearTimeout(timer);
     if (!isRunning) {
       return;
@@ -446,6 +449,7 @@ export function createContinuousStdinReader(options = {}) {
   if (typeof options.timeout === 'number') {
     timer = setTimeout(handleEnd, options.timeout);
   }
+  traceStream('stdin.listen');
   stream.on('data', handleData);
   stream.on('end', handleEnd);
   stream.on('error', handleError);

@@ -3,6 +3,7 @@
  * Keeps the session alive and processes messages as they arrive.
  */
 
+import { traceStream } from './stream-trace.ts';
 import { MCP } from '../mcp/index.ts';
 import { Server } from '../server/server.ts';
 import { Instance } from '../project/instance.ts';
@@ -268,6 +269,7 @@ async function runStream(
   compactionModel,
   generation
 ) {
+  traceStream('session.prepare');
   const compactJson = argv['compact-json'] === true || config.compactJson;
   const inputFormat = getInputFormat(argv);
   const server = useServer
@@ -412,6 +414,7 @@ async function runStream(
         const message = take();
         interrupted = false;
         try {
+          traceStream('turn.begin');
           await runTurn(message);
           if (interrupted && argv.protocol) {
             throw new Error('Turn interrupted');
@@ -429,6 +432,7 @@ async function runStream(
         } finally {
           await waitForOutput();
           handler.finish?.(pending[0]);
+          traceStream('turn.finish');
         }
       }
       busy = false;

@@ -34,6 +34,7 @@ const send = (message) =>
 const answers = [];
 
 try {
+  if (process.env.DEBUG_DUPLEX) console.error('client.start', process.version);
   send('one');
   for await (const line of lines) {
     const frame = decodeLine({ notation: line });
@@ -51,6 +52,7 @@ try {
     if (answers.length === 1) send('two');
     if (answers.length === 2) child.stdin.end();
   }
+  if (process.env.DEBUG_DUPLEX) console.error('client.eof');
   const [code] = await closed;
   if (code !== 0) throw new Error('Agent exited with code ' + code);
   console.log(JSON.stringify(answers));
