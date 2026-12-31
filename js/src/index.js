@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { configureWire } from './json-standard/wire.ts';
 import {
   config,
   initConfig,
@@ -221,6 +222,24 @@ function readStdinWithTimeout(timeout = null) {
 async function readSystemMessages(argv) {
   let systemMessage = argv['system-message'];
   let appendSystemMessage = argv['append-system-message'];
+  const preset =
+    argv['prompt-preset'] ??
+    (config.toolPreset !== 'current' ? 'minimal' : 'current');
+  if (
+    systemMessage === undefined &&
+    !argv['system-message-file'] &&
+    preset !== 'current'
+  ) {
+    systemMessage = [
+      preset === 'minimal'
+        ? 'Complete the user task using the available tools. Verify changes and report the result concisely.'
+        : '',
+      appendSystemMessage,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    appendSystemMessage = undefined;
+  }
 
   if (argv['system-message-file']) {
     const resolvedPath = resolvePath(
@@ -254,6 +273,12 @@ async function readSystemMessages(argv) {
     appendSystemMessage = await file.text();
   }
 
+  if (systemMessage !== undefined && appendSystemMessage !== undefined) {
+    systemMessage = [systemMessage, appendSystemMessage]
+      .filter(Boolean)
+      .join('\n');
+    appendSystemMessage = undefined;
+  }
   return { systemMessage, appendSystemMessage };
 }
 
@@ -698,6 +723,14 @@ async function main() {
           const compactJson =
             argv['compact-json'] === true || config.compactJson;
 
+          if (
+            argv.protocol &&
+            (argv.prompt !== undefined || !argv['disable-stdin'])
+          ) {
+            await runContinuousAgentMode(argv);
+            return;
+          }
+
           // Check if --prompt flag was provided
           if (argv.prompt) {
             // Direct prompt mode - bypass stdin entirely
@@ -915,6 +948,32 @@ async function main() {
         // After this call, the global `config` variable is fully resolved.
         // See: https://github.com/link-foundation/lino-arguments
         initConfig();
+        const standard = argv['json-standard'];
+        if (
+          !argv.protocol &&
+          standard &&
+          !['opencode', 'claude'].includes(standard)
+        ) {
+          argv.protocol = standard;
+        }
+        if (
+          argv.wireFormat ||
+          argv.inputFormat === 'lino' ||
+          argv.outputFormat === 'lino'
+        ) {
+          argv.protocol ??= 'unified';
+        }
+        if (argv.protocol) {
+          configureWire(
+            argv.protocol,
+            (argv.outputFormat ?? argv.wireFormat) === 'lino',
+            config.verbose
+          );
+          if (argv.wireFormat === 'lino') {
+            argv['input-format'] = 'lino';
+          }
+          argv['json-standard'] = 'opencode';
+        }
 
         // Override compact-json from argv if explicitly set.
         if (argv['compact-json'] === true) {

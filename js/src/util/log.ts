@@ -1,3 +1,4 @@
+import { writeDiagnostic } from '../json-standard/wire';
 import path from 'path';
 import fs from 'fs/promises';
 import { Global } from '../global';
@@ -97,6 +98,16 @@ export namespace Log {
   let write = (msg: any) => {}; // Placeholder, set in init
   let fileWrite = (msg: any) => {}; // Placeholder, set in init
 
+  // The lazy callback already wrote the record. Do not print its empty return
+  // value as another (invalid) line in a machine-readable stream.
+  const discard = () => {};
+  const callbacks = {
+    info: discard,
+    debug: discard,
+    warn: discard,
+    error: discard,
+  };
+
   // Initialize log-lazy for controlling lazy log execution
   let lazyLogInstance = makeLog({ level: 0 }); // Start disabled
 
@@ -114,11 +125,13 @@ export namespace Log {
     if (isVerbose() || options.print) {
       // Enable all levels for lazy logging when verbose
       lazyLogInstance = makeLog({
+        log: callbacks,
         level: levels.debug | levels.info | levels.warn | levels.error,
       });
     } else {
       // Enable info, warn, error by default for JSON output consistency
       lazyLogInstance = makeLog({
+        log: callbacks,
         level: levels.info | levels.warn | levels.error,
       });
     }
@@ -144,7 +157,7 @@ export namespace Log {
     // Always write to stdout for JSON output consistency
     // Also write to file for debugging purposes
     write = async (msg: any) => {
-      process.stdout.write(msg);
+      writeDiagnostic(msg);
       fileWrite(msg);
     };
   }
@@ -378,8 +391,9 @@ export namespace Log {
     if (isVerbose()) {
       jsonOutput = true;
       // Use stdout for verbose output (following Unix conventions)
-      write = (msg: any) => process.stdout.write(msg);
+      write = (msg: any) => writeDiagnostic(msg);
       lazyLogInstance = makeLog({
+        log: callbacks,
         level: levels.debug | levels.info | levels.warn | levels.error,
       });
     } else {

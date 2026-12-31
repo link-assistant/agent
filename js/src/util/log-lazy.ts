@@ -1,3 +1,4 @@
+import { writeDiagnostic } from '../json-standard/wire';
 import makeLog, { levels, LogLevel } from 'log-lazy';
 import { config, isVerbose } from '../config/config';
 
@@ -115,7 +116,7 @@ function createOutput(
   return (data: unknown) => {
     const json = formatLogEntry(level, data, tags);
     // Use stdout following Unix conventions
-    process.stdout.write(json + '\n');
+    writeDiagnostic(json + '\n');
   };
 }
 

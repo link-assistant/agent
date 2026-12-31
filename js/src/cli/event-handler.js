@@ -65,6 +65,30 @@ export function outputBusEvent({
       return;
     }
 
+    if (
+      event.properties.delta !== undefined &&
+      ['tool', 'reasoning', 'text'].includes(part.type)
+    ) {
+      if (eventHandler.streaming) {
+        eventHandler.output({
+          type: `${part.type}_delta`,
+          timestamp: Date.now(),
+          sessionID,
+          part,
+          delta: event.properties.delta,
+        });
+      }
+      return;
+    }
+    if (eventHandler.streaming && part.type === 'reasoning' && part.time?.end) {
+      eventHandler.output({
+        type: 'reasoning',
+        timestamp: Date.now(),
+        sessionID,
+        part,
+      });
+    }
+
     // Output different event types
     if (part.type === 'step-start') {
       eventHandler.output({
@@ -134,11 +158,13 @@ export function outputBusEvent({
     event.type === 'session.idle' &&
     event.properties.sessionID === sessionID
   ) {
-    eventHandler.output({
-      type: 'session_idle',
-      timestamp: Date.now(),
-      sessionID,
-    });
+    if (!eventHandler.streaming) {
+      eventHandler.output({
+        type: 'session_idle',
+        timestamp: Date.now(),
+        sessionID,
+      });
+    }
     onIdle?.();
   }
 

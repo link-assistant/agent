@@ -1,3 +1,4 @@
+import { protocols } from '../json-standard/wire.ts';
 import { sharedOption } from '../config/shared-options.js';
 import {
   getDefaultModel,
@@ -24,12 +25,37 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
       description: 'Model to use in format providerID/modelID',
       default: defaultModel,
     })
+    .option('protocol', {
+      type: 'string',
+      choices: protocols,
+      requiresArg: true,
+      description:
+        'Headless input and output preset. Omit to retain the current CLI format.',
+    })
+    .option('wire-format', {
+      type: 'string',
+      choices: ['json', 'lino'],
+      description:
+        'One JSON or Links Notation record per line for input and output.',
+    })
+    .option('tool-preset', {
+      type: 'string',
+      choices: ['current', 'opencode', 'codex', 'pi'],
+      description:
+        'Built-in tool set, independent of the protocol (default current).',
+    })
+    .option('prompt-preset', {
+      type: 'string',
+      choices: ['current', 'minimal', 'empty'],
+      description:
+        'Base instructions. --system-message and its file override take precedence.',
+    })
     .option('json-standard', {
       type: 'string',
       description:
-        'JSON output format standard: "opencode" (default) or "claude" (experimental)',
+        'Legacy opencode (default), claude, or a named Codex, Pi or unified protocol',
       default: 'opencode',
-      choices: ['opencode', 'claude'],
+      choices: ['opencode', 'claude', ...protocols.slice(1)],
     })
     .option('json-schema', {
       type: 'string',
@@ -46,15 +72,15 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
     .option('output-format', {
       type: 'string',
       description:
-        'Claude-compatible output format alias: "json" (OpenCode JSON) or "stream-json" (Claude NDJSON)',
-      choices: ['json', 'stream-json'],
+        'Output encoding "json" or "lino", or "stream-json" for Claude NDJSON',
+      choices: ['json', 'stream-json', 'lino'],
     })
     .option('input-format', {
       type: 'string',
       description:
-        'Input format: "text" (default) or Claude-compatible "stream-json" JSONL frames',
+        'Read text, stream-json frames or line-delimited Links Notation (lino)',
       default: 'text',
-      choices: ['text', 'stream-json'],
+      choices: ['text', 'stream-json', 'lino'],
     })
     .option('system-message', {
       type: 'string',
@@ -158,6 +184,14 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
           if (argv.fork === false) {
             argv['no-fork'] = true;
             argv.noFork = true;
+          }
+          if (
+            argv.protocol ||
+            !['claude', 'opencode'].includes(
+              argv['json-standard'] ?? 'opencode'
+            )
+          ) {
+            return;
           }
           if (argv.outputFormat === 'stream-json') {
             argv['json-standard'] = 'claude';

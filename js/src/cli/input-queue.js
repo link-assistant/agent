@@ -6,6 +6,7 @@ import { StringDecoder } from 'node:string_decoder';
 export class InputQueue {
   constructor(options = {}) {
     this.queue = [];
+    this.parseFrame = options.parseFrame;
     this.retain = options.retain !== false;
     this.inputFormat = options.inputFormat || 'text';
     this.autoMerge = options.autoMerge !== false; // enabled by default
@@ -28,6 +29,9 @@ export class InputQueue {
       return null;
     }
 
+    if (this.parseFrame) {
+      return this.parseFrame(trimmed);
+    }
     if (this.inputFormat === 'stream-json') {
       return parseStreamJsonInput(trimmed);
     }
@@ -80,7 +84,7 @@ export class InputQueue {
    * @param {string} line - Input line
    */
   addLine(line) {
-    if (this.inputFormat === 'stream-json') {
+    if (this.parseFrame || this.inputFormat === 'stream-json') {
       this.queueLine(line);
       return;
     }
@@ -183,7 +187,9 @@ export class InputQueue {
     try {
       const parsed = this.parseInput(line);
       if (parsed) {
-        if (this.retain) this.queue.push(parsed);
+        if (this.retain) {
+          this.queue.push(parsed);
+        }
         this.notifyMessage(parsed);
       }
     } catch (error) {
@@ -369,28 +375,47 @@ export function createContinuousStdinReader(options = {}) {
   const decoder = new StringDecoder('utf8');
   let isRunning = true;
   let lineBuffer = '';
+  let discarding = false;
+  const maxLine = options.maxLineLength ?? 16 * 1024 * 1024;
 
   const handleData = (chunk) => {
     if (!isRunning) {
       return;
     }
 
-    lineBuffer += typeof chunk === 'string' ? chunk : decoder.write(chunk);
-    const lines = lineBuffer.split('\n');
-
-    // Keep the last incomplete line in buffer
-    lineBuffer = lines.pop() || '';
-
-    // Process complete lines
-    for (const line of lines) {
-      if (line.trim()) {
-        inputQueue.addLine(line);
+    const text = typeof chunk === 'string' ? chunk : decoder.write(chunk);
+    let offset = 0;
+    while (offset < text.length && isRunning) {
+      const newline = text.indexOf('\n', offset);
+      const end = newline === -1 ? text.length : newline;
+      if (!discarding) {
+        if (lineBuffer.length + end - offset > maxLine) {
+          discarding = true;
+          lineBuffer = '';
+          inputQueue.notifyError(new Error('Input frame too large'), '');
+        } else {
+          lineBuffer += text.slice(offset, end);
+        }
       }
+      if (newline === -1) {
+        break;
+      }
+      if (lineBuffer.trim()) {
+        inputQueue.addLine(lineBuffer);
+      }
+      lineBuffer = '';
+      discarding = false;
+      offset = end + 1;
     }
   };
 
   const handleEnd = () => {
-    lineBuffer += decoder.end();
+    if (!isRunning) {
+      return;
+    }
+    if (!discarding) {
+      lineBuffer += decoder.end();
+    }
     if (lineBuffer.trim()) {
       inputQueue.addLine(lineBuffer);
     }
