@@ -157,3 +157,12 @@ test('compressed size gate fails on missing, malformed or oversized package evid
     expect(() => validatePackReport(result)).toThrow();
   }
 });
+
+test('both full pipelines budget the archive that would be published', () => {
+  expect(read('.github/workflows/js.yml')).toContain(
+    'node scripts/check-npm-tarball-size.mjs'
+  );
+  const rust = read('.github/workflows/rust.yml');
+  expect(rust).toContain('cargo package --locked --no-verify');
+  expect(rust).toContain('bytes == 0 || bytes > 10 * 1024 * 1024');
+});

@@ -322,7 +322,17 @@ jobs:
             ${{ runner.os }}-cargo-build-
 
       - name: Check package
-        run: cargo package --list
+        shell: bash
+        run: |
+          cargo package --locked --no-verify
+          archive=$(cargo metadata --locked --no-deps --format-version 1 |
+            jq -er '.target_directory + "/package/" + .packages[0].name + "-" + .packages[0].version + ".crate"')
+          bytes=$(stat -c %s "$archive")
+          echo "Compressed crate size is $bytes bytes"
+          if (( bytes == 0 || bytes > 10 * 1024 * 1024 )); then
+            echo "::error::Expected a nonempty crate within the 10 MiB upload budget. Check Cargo.toml include and exclude patterns."
+            exit 1
+          fi
         working-directory: rust
 
       - name: Build release
