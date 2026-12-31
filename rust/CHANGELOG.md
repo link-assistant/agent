@@ -20,6 +20,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [0.11.4] - 2026-12-31
+
+### Fixed
+
+- Use the available Kilo Nemotron 3.5 Super VL free model for the default and compaction after the gateway withdrew free Ultra.
+
+### Fixed
+
+- Keep the web search prompt's UTC year current using the maintained time crate and replace the yanked pin-project-lite release.
+- Recover CI jobs that GitHub could not assign to a hosted runner while preserving failures from executed tests.
+
 ## [0.11.3] - 2026-12-20
 
 ### Fixed
