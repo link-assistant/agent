@@ -598,3 +598,20 @@ test('CodeQL scans application code without treating archived upstream snapshots
   expect(security).toContain('config-file: ./.github/codeql-config.yml');
   expect(config.match(/^ {2}- .+$/gm)).toEqual(['  - dev/log/**']);
 });
+
+test('Cargo target caches never restore a different runner architecture', () => {
+  const { jobs } = Bun.YAML.parse(readWorkflow('rust.yml'));
+  const caches = Object.values(jobs)
+    .flatMap((job) => job.steps ?? [])
+    .filter((step) => step.uses?.startsWith('actions/cache@'))
+    .map((step) => step.with)
+    .filter((config) => config.path.includes('rust/target'));
+  expect(caches.length).toBeGreaterThan(0);
+  for (const cache of caches) {
+    const prefixes = cache['restore-keys'].trim().split('\n');
+    for (const key of [cache.key, ...prefixes]) {
+      expect(key).toContain('${{ runner.os }}');
+      expect(key).toContain('${{ runner.arch }}');
+    }
+  }
+});

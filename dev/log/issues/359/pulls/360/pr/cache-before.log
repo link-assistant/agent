@@ -1,0 +1,52 @@
+bun test v1.5.0 (9749a871a)
+
+tests/workflow-policy.js:
+(pass) workflow token permissions > every workflow declares a top-level permissions block [0.26ms]
+(pass) workflow token permissions > the default is read-only repository contents [0.12ms]
+(pass) CI timeout policy > every job declares a timeout of 1 to 30 minutes [0.99ms]
+(pass) CI timeout policy > every workflow defines at least one job [0.08ms]
+(pass) cancellation propagation > job conditions use !cancelled() instead of always() [0.41ms]
+(pass) cancellation propagation > the status aggregation job only reports the result [0.21ms]
+(pass) workflow_dispatch input handling > run scripts never interpolate workflow inputs directly [0.31ms]
+(pass) per-test timeouts > the bun unit test script sets a global test timeout [0.09ms]
+(pass) merge result validation > the lint job of each pipeline simulates a fresh merge [0.06ms]
+(pass) pipeline status gate > every workflow has a pipeline-status gate that needs every other job [0.39ms]
+(pass) pipeline status gate > every job has a cancel-in-progress value the gate can evaluate [1.16ms]
+(pass) pipeline status gate > the needs parser reads every form [0.04ms]
+(pass) release gating > js.yml:release requires lint and test to succeed [0.09ms]
+(pass) release gating > js.yml:instant-release requires lint and test to succeed [0.03ms]
+(pass) release gating > rust.yml:auto-release requires lint and test to succeed [0.04ms]
+(pass) release gating > rust.yml:manual-release requires lint and test to succeed [0.06ms]
+(pass) release tooling > both Rust publishers install the locked JS helpers before GitHub release creation [0.08ms]
+(pass) release tooling > the release job installs bun before running changeset version [0.03ms]
+(pass) secrets detection > the js pipeline scans the repository for committed secrets [0.03ms]
+(pass) checkout hygiene > every workflow silences the git default-branch hint [0.02ms]
+(pass) action pinning > every external action is pinned to a version tag or a commit [0.17ms]
+(pass) concurrency control > every workflow declares a concurrency group [0.54ms]
+(pass) concurrency control > workflows triggered by push to main never cancel main runs [0.08ms]
+(pass) concurrency control > only check groups cancel jobs in progress [0.43ms]
+(pass) queued writer policy (#340) > only non-cancellable writers may use queue: max [0.93ms]
+(pass) queued writer policy (#340) > each publisher explicitly requires credential preflight success [0.13ms]
+(pass) CodeQL scans application code without treating archived upstream snapshots as agent source [0.04ms]
+609 |   expect(caches.length).toBeGreaterThan(0);
+610 |   for (const cache of caches) {
+611 |     const prefixes = cache['restore-keys'].trim().split('\n');
+612 |     for (const key of [cache.key, ...prefixes]) {
+613 |       expect(key).toContain('${{ runner.os }}');
+614 |       expect(key).toContain('${{ runner.arch }}');
+                        ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "${{ runner.arch }}"
+Received: "${{ runner.os }}-cargo-${{ hashFiles('rust/Cargo.lock') }}"
+
+      at <anonymous> (/tmp/gh-issue-solver-1798721236525/js/tests/workflow-policy.js:614:19)
+(fail) Cargo target caches never restore a different runner architecture [0.46ms]
+
+1 tests failed:
+(fail) Cargo target caches never restore a different runner architecture [0.46ms]
+
+ 27 pass
+ 1 fail
+ 173 expect() calls
+Ran 28 tests across 1 file. [12.00ms]
