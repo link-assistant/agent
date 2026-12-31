@@ -1,3 +1,4 @@
+import { config } from '../../config/config';
 import { presetNames } from '../../tool/presets';
 import { buildToolCatalogue } from '../../tool/catalogue';
 import { cmd } from './cmd';
@@ -8,9 +9,10 @@ export const ToolsCommand = cmd({
   builder: (yargs) =>
     yargs.option('tool-preset', {
       choices: presetNames,
-      default: 'current' as const,
     }),
   handler: async (argv) => {
-    process.stdout.write(await buildToolCatalogue(argv.toolPreset));
+    process.stdout.write(
+      await buildToolCatalogue(argv.toolPreset ?? config.toolPreset)
+    );
   },
 });

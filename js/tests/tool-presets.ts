@@ -181,3 +181,25 @@ test('patch uses the approved snapshot and moves unchanged bytes without adding 
     await patch('*** Update File: moved\n@@\n head\n-tail\n+updated');
     expect(await readFile(file, 'utf8')).toBe('\ufeffhead\r\nupdated\r\n');
   }));
+
+test('tools catalogue honors the environment preset and explicit overrides', async () => {
+  const catalogue = async (...args: string[]) => {
+    const child = Bun.spawn(
+      [process.execPath, 'src/index.js', 'tools', ...args],
+      {
+        cwd: import.meta.dir + '/..',
+        env: { ...process.env, LINK_ASSISTANT_AGENT_TOOL_PRESET: 'pi' },
+        stdout: 'pipe',
+      }
+    );
+    const text = await new Response(child.stdout).text();
+    expect(await child.exited).toBe(0);
+    return text;
+  };
+  const pi = await catalogue();
+  expect(pi).toContain('agent.tool.bash:');
+  expect(pi).not.toContain('agent.tool.websearch:');
+  const codex = await catalogue('--tool-preset', 'codex');
+  expect(codex).toContain('agent.tool.exec_command:');
+  expect(codex).not.toContain('agent.tool.bash:');
+}, 15000);
