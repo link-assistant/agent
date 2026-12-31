@@ -80,15 +80,6 @@ export function outputBusEvent({
       }
       return;
     }
-    if (eventHandler.streaming && part.type === 'reasoning' && part.time?.end) {
-      eventHandler.output({
-        type: 'reasoning',
-        timestamp: Date.now(),
-        sessionID,
-        part,
-      });
-    }
-
     // Output different event types
     if (part.type === 'step-start') {
       eventHandler.output({
@@ -108,9 +99,12 @@ export function outputBusEvent({
       });
     }
 
-    if (part.type === 'text' && part.time?.end) {
+    if (
+      (part.type === 'text' || part.type === 'reasoning') &&
+      typeof part.time?.end === 'number'
+    ) {
       eventHandler.output({
-        type: 'text',
+        type: part.type,
         timestamp: Date.now(),
         sessionID,
         part,

@@ -1,5 +1,6 @@
 import type { Argv } from 'yargs';
 import path from 'path';
+import { formatEventLine } from '../event-format';
 import { UI } from '../ui';
 import { cmd } from './cmd';
 import { Log } from '../../util/log';
@@ -60,9 +61,9 @@ export const RunCommand = cmd({
       })
       .option('format', {
         type: 'string',
-        choices: ['default', 'json'],
+        choices: ['default', 'json', 'lino'],
         default: 'default',
-        describe: 'format: default (formatted) or json (raw JSON events)',
+        describe: 'format: default (formatted), json or lino (Links Notation)',
       })
       .option('file', {
         alias: ['f'],
@@ -192,15 +193,18 @@ export const RunCommand = cmd({
         );
       };
 
-      const outputJsonEvent = (type: string, data: any) => {
-        if (args.format === 'json') {
+      const outputEvent = (type: string, data: any) => {
+        if (args.format === 'json' || args.format === 'lino') {
           process.stdout.write(
-            JSON.stringify({
-              type,
-              timestamp: Date.now(),
-              sessionID,
-              ...data,
-            }) + EOL
+            formatEventLine(
+              JSON.stringify({
+                type,
+                timestamp: Date.now(),
+                sessionID,
+                ...data,
+              }) + EOL,
+              args.format === 'lino'
+            )
           );
           return true;
         }
@@ -217,7 +221,7 @@ export const RunCommand = cmd({
             if (part.sessionID !== sessionID) continue;
 
             if (part.type === 'tool' && part.state.status === 'completed') {
-              if (outputJsonEvent('tool_use', { part })) continue;
+              if (outputEvent('tool_use', { part })) continue;
               const [tool, color] = TOOL[part.tool] ?? [
                 part.tool,
                 UI.Style.TEXT_INFO_BOLD,
@@ -235,15 +239,22 @@ export const RunCommand = cmd({
             }
 
             if (part.type === 'step-start') {
-              if (outputJsonEvent('step_start', { part })) continue;
+              if (outputEvent('step_start', { part })) continue;
             }
 
             if (part.type === 'step-finish') {
-              if (outputJsonEvent('step_finish', { part })) continue;
+              if (outputEvent('step_finish', { part })) continue;
+            }
+
+            if (
+              part.type === 'reasoning' &&
+              typeof part.time?.end === 'number'
+            ) {
+              if (outputEvent('reasoning', { part })) continue;
             }
 
             if (part.type === 'text' && part.time?.end) {
-              if (outputJsonEvent('text', { part })) continue;
+              if (outputEvent('text', { part })) continue;
               const isPiped = !process.stdout.isTTY;
               if (!isPiped) UI.println();
               process.stdout.write(
@@ -269,7 +280,7 @@ export const RunCommand = cmd({
             // machine-readable object so consumers never print
             // "[object Object]" (#289).
             if (
-              outputJsonEvent('error', {
+              outputEvent('error', {
                 message: err,
                 error: legacyErrorObject(props.error),
               })

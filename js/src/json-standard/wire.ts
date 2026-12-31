@@ -1,4 +1,4 @@
-import { encodeLine } from 'lino-objects-codec';
+import { formatEventLine } from '../cli/event-format';
 
 export const protocols = [
   'opencode',
@@ -19,24 +19,15 @@ export function profile(protocol: Protocol) {
 }
 
 // One CLI invocation owns stdout. Library callers pass a sink to the adapter.
-let wire: { protocol: Protocol; lino: boolean; verbose: boolean } | undefined;
-export function configureWire(
-  protocol?: Protocol,
-  lino = false,
-  verbose = false
-) {
-  wire = protocol ? { protocol, lino, verbose } : undefined;
+let wire: { protocol: Protocol; verbose: boolean } | undefined;
+export function configureWire(protocol: Protocol, verbose = false) {
+  wire = { protocol, verbose };
 }
 
-// The CLI interceptor wraps unstructured stderr as JSON. Encoded errors
-// already have a complete envelope and must pass through unchanged.
-const stderr = process.stderr.write.bind(process.stderr);
 export function writeFrame(record: object, stream = process.stdout) {
-  const json = JSON.stringify(record);
-  const line =
-    (wire?.lino ? encodeLine({ obj: JSON.parse(json) }) : json) + '\n';
-  if (stream === process.stderr) stderr(line);
-  else stream.write(line);
+  const json = JSON.stringify(record) + '\n';
+  // stderr is already encoded by the CLI interceptor.
+  stream.write(stream === process.stderr ? json : formatEventLine(json));
 }
 
 // Keep diagnostics and startup records out of upstream-only event streams.
@@ -62,7 +53,7 @@ export function writeAuxiliary(
 }
 
 export function writeDiagnostic(msg: string) {
-  if (!wire) process.stdout.write(msg);
+  if (!wire) process.stdout.write(formatEventLine(msg));
   else if (wire.verbose && profile(wire.protocol).unified) {
     const entry = JSON.parse(msg);
     if (entry.type === 'config' && entry.config)

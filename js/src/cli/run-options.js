@@ -71,6 +71,7 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
     })
     .option('output-format', {
       type: 'string',
+      alias: 'format',
       description:
         'Output encoding "json" or "lino", or "stream-json" for Claude NDJSON',
       choices: ['json', 'stream-json', 'lino'],
@@ -196,7 +197,10 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
           if (argv.outputFormat === 'stream-json') {
             argv['json-standard'] = 'claude';
             argv.jsonStandard = 'claude';
-          } else if (argv.outputFormat === 'json') {
+          } else if (
+            argv.outputFormat === 'json' ||
+            argv.outputFormat === 'lino'
+          ) {
             argv['json-standard'] = 'opencode';
             argv.jsonStandard = 'opencode';
           }

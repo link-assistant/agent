@@ -159,7 +159,8 @@
     "node-domexception": "file:vendor/native-domexception",
     "cross-spawn": "^7.1.2",
     "glob": "^15.0.0",
-    "minimatch": "^11.0.10"
+    "minimatch": "^11.0.10",
+    "parse5": "^8.1.1"
   },
   "dependencyPins": {
     "web-tree-sitter": "https://github.com/anomalyco/opentui/issues/1550"

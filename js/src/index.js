@@ -14,6 +14,7 @@ import { Server } from './server/server.ts';
 import { Instance } from './project/instance.ts';
 import { Log } from './util/log.ts';
 import { parseModelConfig } from './cli/model-config.js';
+import { formatEventLine, setLinoOutput } from './cli/event-format.ts';
 import { buildRunOptions } from './cli/run-options.js';
 import { readOutputSchema } from './cli/output-schema.ts';
 // Bus is used via createBusEventSubscription in event-handler.js
@@ -78,8 +79,7 @@ process.stderr.write = function (chunk, encoding, callback) {
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     try {
       JSON.parse(trimmed);
-      // Already JSON, pass through
-      return originalStderrWrite(chunk, encoding, callback);
+      return originalStderrWrite(formatEventLine(str), encoding, callback);
     } catch (_e) {
       // Not valid JSON, wrap it
     }
@@ -101,7 +101,7 @@ process.stderr.write = function (chunk, encoding, callback) {
         errorType: 'RuntimeError',
         message: trimmed,
       })}\n`;
-  return originalStderrWrite(wrapped, encoding, callback);
+  return originalStderrWrite(formatEventLine(wrapped), encoding, callback);
 };
 
 // Install global error handlers to ensure non-zero exit codes
@@ -706,7 +706,7 @@ async function main() {
       .command(ToolsCommand)
       // Default command for agent mode (when no subcommand specified)
       .command({
-        command: '$0',
+        command: ['run [message..]', '$0'],
         describe: 'Run agent in interactive or stdin mode (default)',
         builder: buildRunOptions,
         handler: async (argv) => {
@@ -723,18 +723,19 @@ async function main() {
           const compactJson =
             argv['compact-json'] === true || config.compactJson;
 
+          // Both --prompt and a positional run message bypass stdin.
+          const prompt =
+            argv.prompt ??
+            (argv.message?.length ? argv.message.join(' ') : undefined);
           if (
             argv.protocol &&
-            (argv.prompt !== undefined || !argv['disable-stdin'])
+            (prompt !== undefined || !argv['disable-stdin'])
           ) {
-            await runContinuousAgentMode(argv);
+            await runContinuousAgentMode({ ...argv, prompt });
             return;
           }
-
-          // Check if --prompt flag was provided
-          if (argv.prompt) {
-            // Direct prompt mode - bypass stdin entirely
-            const request = { message: argv.prompt };
+          if (prompt) {
+            const request = { message: prompt };
             await runAgentMode(argv, request);
             return;
           }
@@ -956,26 +957,20 @@ async function main() {
         ) {
           argv.protocol = standard;
         }
-        if (
-          argv.wireFormat ||
-          argv.inputFormat === 'lino' ||
-          argv.outputFormat === 'lino'
-        ) {
+        setLinoOutput((argv.outputFormat ?? argv.wireFormat) === 'lino');
+        if (argv.wireFormat || argv.inputFormat === 'lino') {
           argv.protocol ??= 'unified';
         }
         if (argv.protocol) {
-          configureWire(
-            argv.protocol,
-            (argv.outputFormat ?? argv.wireFormat) === 'lino',
-            config.verbose
-          );
-          if (argv.wireFormat === 'lino') {
-            argv['input-format'] = 'lino';
-          }
+          configureWire(argv.protocol, config.verbose);
+          if (argv.wireFormat === 'lino') argv['input-format'] = 'lino';
           argv['json-standard'] = 'opencode';
         }
 
-        // Override compact-json from argv if explicitly set.
+        // OpenCode's explicit run --format json emits one record per line.
+        if (argv._[0] === 'run' && argv.outputFormat === 'json') {
+          argv['compact-json'] = true;
+        }
         if (argv['compact-json'] === true) {
           config.compactJson = true;
         }

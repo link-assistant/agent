@@ -9,6 +9,7 @@
  * Use LINK_ASSISTANT_AGENT_COMPACT_JSON env var or --compact-json flag for NDJSON output.
  */
 
+import { formatEventLine } from '../cli/event-format';
 import { EOL } from 'os';
 import { config } from '../config/config';
 import { errorText } from '../util/error-text';
@@ -26,6 +27,7 @@ export type OpenCodeEvent =
         | 'step_start'
         | 'step_finish'
         | 'text'
+        | 'reasoning'
         | 'tool_use'
         | 'structured_output'
         | 'error'
@@ -59,7 +61,8 @@ export interface ClaudeEvent {
   session_id?: string;
   role?: 'assistant' | 'user';
   content?: Array<{
-    type: 'text' | 'tool_use';
+    type: 'text' | 'thinking' | 'tool_use';
+    thinking?: string;
     text?: string;
     name?: string;
     input?: unknown;
@@ -129,6 +132,7 @@ export function convertOpenCodeToClaude(
         ...(model ? { model } : {}),
       };
 
+    case 'reasoning':
     case 'text':
       if (event.part && typeof event.part.text === 'string') {
         return {
@@ -137,10 +141,9 @@ export function convertOpenCodeToClaude(
           session_id,
           role: 'assistant',
           content: [
-            {
-              type: 'text',
-              text: event.part.text,
-            },
+            event.type === 'reasoning'
+              ? { type: 'thinking', thinking: event.part.text }
+              : { type: 'text', text: event.part.text },
           ],
         };
       }
@@ -282,7 +285,11 @@ export function createEventHandler(
           outputStream.write(serializeOutput(claudeEvent, standard));
         }
       } else {
-        outputStream.write(serializeOutput(event, standard));
+        const json = serializeOutput(event, standard);
+        // The CLI's stderr interceptor formats errors, including runtime errors.
+        outputStream.write(
+          event.type === 'error' ? json : formatEventLine(json)
+        );
       }
     },
 

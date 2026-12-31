@@ -1,5 +1,5 @@
-import { writeDiagnostic } from '../json-standard/wire';
 import path from 'path';
+import { writeDiagnostic } from '../json-standard/wire';
 import fs from 'fs/promises';
 import { Global } from '../global';
 import z from 'zod';
@@ -98,18 +98,13 @@ export namespace Log {
   let write = (msg: any) => {}; // Placeholder, set in init
   let fileWrite = (msg: any) => {}; // Placeholder, set in init
 
-  // The lazy callback already wrote the record. Do not print its empty return
-  // value as another (invalid) line in a machine-readable stream.
-  const discard = () => {};
-  const callbacks = {
-    info: discard,
-    debug: discard,
-    warn: discard,
-    error: discard,
-  };
-
-  // Initialize log-lazy for controlling lazy log execution
-  let lazyLogInstance = makeLog({ level: 0 }); // Start disabled
+  // The callbacks below already write the record. Printing their return
+  // values would insert empty lines between events in the CLI stream.
+  const noop = () => {};
+  const lazyLogInstance = makeLog({
+    level: 0,
+    log: { debug: noop, info: noop, warn: noop, error: noop },
+  });
 
   export async function init(options: Options) {
     if (options.level) level = options.level;
@@ -124,16 +119,11 @@ export namespace Log {
     // See: https://github.com/link-assistant/agent/issues/227
     if (isVerbose() || options.print) {
       // Enable all levels for lazy logging when verbose
-      lazyLogInstance = makeLog({
-        log: callbacks,
-        level: levels.debug | levels.info | levels.warn | levels.error,
-      });
+      lazyLogInstance.level =
+        levels.debug | levels.info | levels.warn | levels.error;
     } else {
       // Enable info, warn, error by default for JSON output consistency
-      lazyLogInstance = makeLog({
-        log: callbacks,
-        level: levels.info | levels.warn | levels.error,
-      });
+      lazyLogInstance.level = levels.info | levels.warn | levels.error;
     }
 
     // Output logs to stdout by default for JSON formatting consistency
@@ -392,12 +382,10 @@ export namespace Log {
       jsonOutput = true;
       // Use stdout for verbose output (following Unix conventions)
       write = (msg: any) => writeDiagnostic(msg);
-      lazyLogInstance = makeLog({
-        log: callbacks,
-        level: levels.debug | levels.info | levels.warn | levels.error,
-      });
+      lazyLogInstance.level =
+        levels.debug | levels.info | levels.warn | levels.error;
     } else {
-      lazyLogInstance = makeLog({ level: 0 });
+      lazyLogInstance.level = 0;
     }
   }
 
