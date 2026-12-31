@@ -157,7 +157,7 @@ jobs:
 
       - name: Audit committed Cargo.lock
         working-directory: rust
-        run: cargo audit --file Cargo.lock
+        run: cargo audit --file Cargo.lock --deny warnings
 
   # GitHub reports a job killed by timeout-minutes as cancelled, which leaves
   # the run grey instead of red. This gate fails the run on any unsuccessful
