@@ -37,9 +37,12 @@ async function replay({
       const id = path.split('/').at(-2);
       return annotations[id] ?? evidence(`${id}.annotations`);
     }
-    if (path.includes('/jobs?')) return { total_count: count, jobs };
-    if (path.includes('/workflows/'))
+    if (path.includes('/jobs?')) {
+      return { total_count: count, jobs };
+    }
+    if (path.includes('/workflows/')) {
       return { total_count: latest.length, workflow_runs: latest };
+    }
     return current;
   };
   await rerunUnacquired({ request, repository, run: event, log: () => {} });
@@ -83,6 +86,14 @@ test('no replay for a stale, exhausted, ambiguous or incomplete run', async () =
   ]) {
     expect(await replay(input)).toEqual([]);
   }
+  await expect(replay({ annotations: { [mac.id]: {} } })).rejects.toThrow(
+    'Malformed'
+  );
+  await expect(
+    replay({
+      annotations: { [mac.id]: Array(100).fill({ message: 'no match' }) },
+    })
+  ).rejects.toThrow('Pagination limit');
   await expect(replay({ count: attempt.length + 1 })).rejects.toThrow(
     'Incomplete'
   );

@@ -97,12 +97,20 @@ async function confirmAcquisitionFailures(request, repository, jobs) {
       continue;
     }
     for (let page = 1; ; page++) {
+      if (page > 100) {
+        throw new Error('Pagination limit exceeded for annotations');
+      }
       job.annotations = await request(
         'GET',
         `/repos/${repository}/check-runs/${id}/annotations?per_page=100&page=${page}`
       );
       if (
         !Array.isArray(job.annotations) ||
+        job.annotations.some((item) => typeof item?.message !== 'string')
+      ) {
+        throw new Error('Malformed check annotations');
+      }
+      if (
         job.annotations.length < 100 ||
         isUnacquired(job) ||
         aggregateFailure(job)
