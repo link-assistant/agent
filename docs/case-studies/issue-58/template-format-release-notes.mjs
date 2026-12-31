@@ -84,7 +84,7 @@ try {
   const currentBody = releaseData.body || '';
 
   // Skip if already formatted (has shields.io badge image)
-  if (currentBody.includes('img.shields.io')) {
+  if (currentBody.includes('![npm version](https://img.shields.io/badge/npm-')) {
     console.log('ℹ️ Release notes already formatted');
     process.exit(0);
   }
