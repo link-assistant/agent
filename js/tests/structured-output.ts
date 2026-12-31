@@ -70,6 +70,7 @@ async function runGateway({
   native = false,
   tools = true,
   continued = false,
+  stdin,
   serverMode = false,
   schemaFile,
 }: {
@@ -78,6 +79,7 @@ async function runGateway({
   native?: boolean;
   tools?: boolean;
   continued?: boolean;
+  stdin?: string;
   serverMode?: boolean;
   schemaFile?: string;
 }) {
@@ -118,16 +120,18 @@ async function runGateway({
         '--no-generate-title',
         '--no-retry-on-rate-limits',
         ...(serverMode ? [] : ['--no-server']),
-        ...(continued
+        ...(continued || stdin
           ? ['--no-auto-merge-queued-messages']
           : args[0] === 'run'
             ? []
             : ['--prompt', 'Give a verdict']),
       ],
       cwd: directory,
-      stdin: continued
-        ? new TextEncoder().encode('Give a verdict\nGive another verdict\n')
-        : 'ignore',
+      stdin: stdin
+        ? new TextEncoder().encode(stdin)
+        : continued
+          ? new TextEncoder().encode('Give a verdict\nGive another verdict\n')
+          : 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',
       env: {
@@ -564,3 +568,38 @@ test('read-only Codex tools and an explicit system override work with a Pi proje
     { type: 'text', text: 'Done' },
   ]);
 }, 20000);
+
+test('unified prompt parts deliver text data URLs and per-frame options to the model', async () => {
+  const run = await runGateway({
+    args: ['--protocol', 'unified-codex'],
+    stdin: JSON.stringify({
+      method: 'turn/start',
+      params: {
+        input: [
+          { type: 'text', text: 'Check inputs' },
+          {
+            type: 'file',
+            mime: 'text/plain',
+            url: 'data:text/plain;base64,Zmlyc3Q=',
+          },
+          {
+            type: 'file',
+            mime: 'text/plain',
+            url: 'data:text/plain,next%20line',
+          },
+        ],
+        agentOptions: { system: 'short', tools: { bash: false } },
+      },
+    }),
+    responses: [replyText('ok')],
+  });
+  expect(run.status, run.context).toBe(0);
+  const request = run.requests[0];
+  const contents = JSON.stringify(request.messages);
+  expect(contents).toContain('first');
+  expect(contents).toContain('next line');
+  expect(contents).toContain('short');
+  expect(request.tools.some((tool: any) => tool.function.name === 'bash')).toBe(
+    false
+  );
+});

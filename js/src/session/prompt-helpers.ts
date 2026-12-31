@@ -294,6 +294,9 @@ export async function createUserMessage(input: PromptInput) {
         switch (url.protocol) {
           case 'data:':
             if (part.mime === 'text/plain') {
+              const comma = part.url.indexOf(',');
+              if (comma < 0) throw new Error('Invalid text data URL');
+              const data = part.url.slice(comma + 1);
               return [
                 {
                   id: partID(),
@@ -309,7 +312,9 @@ export async function createUserMessage(input: PromptInput) {
                   sessionID: input.sessionID,
                   type: 'text',
                   synthetic: true,
-                  text: Buffer.from(part.url, 'base64url').toString(),
+                  text: /;base64$/i.test(part.url.slice(0, comma))
+                    ? Buffer.from(data, 'base64').toString()
+                    : decodeURIComponent(data),
                 },
                 {
                   ...part,

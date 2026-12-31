@@ -39,8 +39,14 @@ function inputPart(part) {
           Bun.file(new URL(url).pathname).type,
       };
     }
-    case 'mention':
     case 'skill':
+      return {
+        type: 'file',
+        filename: part.name,
+        mime: 'text/plain',
+        url: pathToFileURL(part.path).href,
+      };
+    case 'mention':
       return { type: 'text', text: `${part.name} (${part.path})` };
     default:
       return part;
@@ -86,8 +92,24 @@ function normalize(frame, line, format) {
   if (type === 'system' || type === 'permission_response') {
     return { ...parseStreamJsonInput(JSON.stringify(frame)), ...envelope };
   }
+  const isPart = [
+    'text',
+    'input_text',
+    'local_image',
+    'localImage',
+    'image',
+    'input_image',
+    'audio',
+    'local_audio',
+    'skill',
+    'mention',
+    'file',
+    'subtask',
+    'agent',
+  ].includes(type);
   if (
     type &&
+    !isPart &&
     ![
       'prompt',
       'steer',
@@ -97,10 +119,6 @@ function normalize(frame, line, format) {
       'message',
       'turn/start',
       'turn/steer',
-      'text',
-      'input_text',
-      'local_image',
-      'image',
     ].includes(type)
   ) {
     throw new Error(`Unsupported input frame: ${type}`);
@@ -112,9 +130,7 @@ function normalize(frame, line, format) {
     data.message ??
     data.content ??
     data.prompt ??
-    (data.text !== undefined || ['image', 'local_image'].includes(type)
-      ? { type: 'text', ...data }
-      : undefined);
+    (isPart ? data : data.text);
   const parts = (
     Array.isArray(content) ? content : content === undefined ? [] : [content]
   ).map(inputPart);
