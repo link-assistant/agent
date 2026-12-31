@@ -4,7 +4,12 @@ import { codexEvents } from './codex.js';
 
 // Unified projections carry the original event once, including extension
 // fields that have no counterpart in the selected upstream protocol.
-export function createProtocolHandler(protocol, sessionID, sink = writeFrame) {
+export function createProtocolHandler(
+  protocol,
+  sessionID,
+  sink = writeFrame,
+  toolSource
+) {
   const { base, unified } = profile(protocol);
   const streamed = new Set();
   let source,
@@ -30,7 +35,7 @@ export function createProtocolHandler(protocol, sessionID, sink = writeFrame) {
     base === 'pi'
       ? piEvents(emit)
       : base === 'codex'
-        ? codexEvents(emit)
+        ? codexEvents(emit, toolSource)
         : null;
   function output(event) {
     if (event.type === 'error') {

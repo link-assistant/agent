@@ -177,6 +177,15 @@ export function piEvents(emit) {
               : (state.output ?? state.metadata?.output ?? ''),
           },
         ];
+        for (const { url, mime } of state.attachments ?? []) {
+          if (mime.startsWith('image/') && url.startsWith('data:')) {
+            content.push({
+              type: 'image',
+              data: url.split(',')[1],
+              mimeType: mime,
+            });
+          }
+        }
         const result = { content, details: state.metadata };
         if (done) {
           emit({ type: 'tool_execution_end', ...call, result, isError });

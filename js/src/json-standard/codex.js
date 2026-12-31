@@ -1,6 +1,6 @@
 import { errorText } from '../util/error-text.ts';
 
-function toolItem(part) {
+function toolItem(part, source) {
   const { id, tool, state } = part;
   const { input = {}, metadata = {}, output, error } = state;
   const failed = state.status === 'error';
@@ -52,19 +52,33 @@ function toolItem(part) {
       })),
     };
   }
-  if (metadata.server || tool.startsWith('mcp__')) {
+  if (source || metadata.server || tool.startsWith('mcp__')) {
     const [, server, name] = tool.split('__');
     return {
       id,
       type: 'mcp_tool_call',
-      server: metadata.server ?? server,
-      tool: name ?? tool,
+      server: source?.server ?? metadata.server ?? server,
+      tool: source?.tool ?? name ?? tool,
       arguments: input,
       status,
       result:
         status === 'completed'
           ? {
-              content: [{ type: 'text', text: output }],
+              content: [
+                { type: 'text', text: output },
+                ...(state.attachments ?? []).flatMap(({ url, mime }) =>
+                  mime.startsWith('image/') && url.startsWith('data:')
+                    ? [
+                        {
+                          type: 'image',
+                          data: url.split(',')[1],
+                          mimeType: mime,
+                        },
+                      ]
+                    : []
+                ),
+              ],
+              _meta: metadata._meta,
               structured_content: metadata.structuredContent ?? null,
             }
           : null,
@@ -74,7 +88,7 @@ function toolItem(part) {
   return { id, type: 'tool_call', tool };
 }
 
-export function codexEvents(emit) {
+export function codexEvents(emit, toolSource) {
   let thread, usage, failed;
   const started = new Set();
   function item(value, done) {
@@ -131,7 +145,7 @@ export function codexEvents(emit) {
           !type.endsWith('_delta')
         );
       } else if (type === 'tool_use' && part.state.status !== 'pending') {
-        const detail = toolItem(part);
+        const detail = toolItem(part, toolSource?.(part.tool));
         const done = ['completed', 'error'].includes(part.state.status);
         if (detail.type !== 'file_change' || done) {
           item(detail, done);

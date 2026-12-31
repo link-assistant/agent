@@ -356,3 +356,50 @@ test('Pi clears pending requests and correlates validation errors by id', async 
   });
   expect(frames.filter((f) => f.type === 'agent_end')).toHaveLength(1);
 }, 15000);
+
+test('native MCP and Pi results preserve tool provenance, structured data and images', () => {
+  const part = {
+    id: 'p',
+    callID: 'c',
+    tool: 'my_server_tool_a',
+    state: {
+      status: 'completed',
+      input: {},
+      output: 'ok',
+      metadata: { structuredContent: { count: 2 } },
+      attachments: [{ mime: 'image/png', url: 'data:image/png;base64,AA==' }],
+    },
+  };
+  const image = { type: 'image', data: 'AA==', mimeType: 'image/png' };
+  for (const protocol of ['pi', 'codex']) {
+    const frames: any[] = [];
+    const handler = createProtocolHandler(
+      protocol,
+      's',
+      (event) => frames.push(event),
+      () => ({ server: 'my_server', tool: 'tool_a' })
+    );
+    handler.begin({ model: { providerID: 'p', modelID: 'm' }, parts: [] });
+    handler.output({ type: 'tool_use', part });
+    handler.finish();
+    if (protocol === 'codex') {
+      expect(
+        frames.find((f) => f.type === 'item.completed').item
+      ).toMatchObject({
+        type: 'mcp_tool_call',
+        server: 'my_server',
+        tool: 'tool_a',
+        result: {
+          structured_content: { count: 2 },
+          content: [{ type: 'text', text: 'ok' }, image],
+        },
+      });
+    } else {
+      expect(
+        frames
+          .find((f) => f.type === 'tool_execution_end')
+          .result.content.at(-1)
+      ).toEqual(image);
+    }
+  }
+});

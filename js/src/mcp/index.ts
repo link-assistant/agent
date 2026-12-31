@@ -486,6 +486,15 @@ export namespace MCP {
     return state().then((state) => state.clients);
   }
 
+  // Sanitized names are not reversible (both components can contain "_").
+  // Keep only the current listing, scoped to this project instance.
+  const names = Instance.state(
+    () => new Map<string, { server: string; tool: string }>()
+  );
+  export function toolSource(key: string) {
+    return names().get(key);
+  }
+
   export async function tools() {
     const result: Record<string, Tool> = {};
     const s = await state();
@@ -517,10 +526,14 @@ export namespace MCP {
         return [clientName, tools] as const;
       })
     );
+    const sources = names();
+    sources.clear();
     for (const [clientName, tools] of listed) {
       if (!tools) continue;
       for (const [toolName, tool] of Object.entries(tools)) {
-        result[sanitize(clientName) + '_' + sanitize(toolName)] = tool;
+        const key = sanitize(clientName) + '_' + sanitize(toolName);
+        result[key] = tool;
+        sources.set(key, { server: clientName, tool: toolName });
       }
     }
     return result;
@@ -606,7 +619,13 @@ export namespace MCP {
       attachments,
       content,
       isError,
-      metadata: result?.metadata ?? {},
+      metadata: {
+        ...result?.metadata,
+        ...(result?.structuredContent !== undefined && {
+          structuredContent: result.structuredContent,
+        }),
+        ...(result?._meta !== undefined && { _meta: result._meta }),
+      },
     };
   }
 

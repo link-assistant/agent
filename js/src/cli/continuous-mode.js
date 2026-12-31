@@ -3,6 +3,7 @@
  * Keeps the session alive and processes messages as they arrive.
  */
 
+import { MCP } from '../mcp/index.ts';
 import { Server } from '../server/server.ts';
 import { Instance } from '../project/instance.ts';
 import { Bus } from '../bus/index.ts';
@@ -279,7 +280,12 @@ async function runStream(
       resumeInfo?.sessionID ??
       (await Session.createNext({ directory: Instance.directory })).id;
     const handler = argv.protocol
-      ? createProtocolHandler(argv.protocol, sessionID)
+      ? createProtocolHandler(
+          argv.protocol,
+          sessionID,
+          undefined,
+          MCP.toolSource
+        )
       : createEventHandler(jsonStandard, sessionID, {
           model: `${providerID}/${modelID}`,
         });
