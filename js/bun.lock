@@ -39,7 +39,7 @@
         "@parcel/watcher": "^2.6.0",
         "@standard-community/standard-json": "^0.4.1",
         "@standard-community/standard-openapi": "^0.2.13",
-        "@zip.js/zip.js": "^2.32.0",
+        "@zip.js/zip.js": "^2.33.0",
         "ai": "^7.1.23",
         "ajv": "^8.21.0",
         "ajv-formats": "^3.0.1",
@@ -324,7 +324,7 @@
 
     "@workflow/serde": ["@workflow/serde@4.1.0", "", {}, "sha512-pav4F2BoirECWR7Nf1TKt+2eETcBj7jj4cBefQ8VXQCA6NPkaKeLfj/zMgi+3zYV5ZIBT4GuUiphsj0/b9hPQQ=="],
 
-    "@zip.js/zip.js": ["@zip.js/zip.js@2.32.0", "", {}, "sha512-SfQI/KOoWHVgFG1eQXcSxaJou+SVUj0fR2jil/PIILQX3BJsE7xYNzhTrU7wwXaiQcYmQmBfK5BMAhNLRQecrA=="],
+    "@zip.js/zip.js": ["@zip.js/zip.js@2.33.0", "", {}, "sha512-FIOvXEu6xna6/phtyGSRNZTxrQDyoMhQ0PMZLMkzTzJwDnoFa1I2l8RkjHTlR3OMZ7NIT5SyCLQSzrCViMjQUg=="],
 
     "accepts": ["accepts@2.0.0", "", { "dependencies": { "mime-types": "^3.0.0", "negotiator": "^1.0.0" } }, "sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng=="],
 

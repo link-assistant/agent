@@ -86,7 +86,7 @@
     "@parcel/watcher": "^2.6.0",
     "@standard-community/standard-json": "^0.4.1",
     "@standard-community/standard-openapi": "^0.2.13",
-    "@zip.js/zip.js": "^2.32.0",
+    "@zip.js/zip.js": "^2.33.0",
     "ai": "^7.1.23",
     "ajv": "^8.21.0",
     "ajv-formats": "^3.0.1",
