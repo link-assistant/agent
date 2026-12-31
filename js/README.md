@@ -285,14 +285,17 @@ agent [options]
 Options:
   --model                        Model to use in format providerID/modelID
                                  Default: kilo/nemotron-3.5-super-vl-free
-  --json-standard                JSON output format standard
-                                 Choices: "opencode" (default), "claude" (experimental)
+  --protocol                     opencode, codex, pi, unified, unified-opencode, unified-codex or unified-pi
+  --wire-format                  json or lino for both stdin and output
+  --tool-preset                  current (default), opencode, codex or pi
+  --prompt-preset                current, minimal or empty
+  --json-standard                Legacy opencode (default), claude, codex, pi or unified presets
   --json-schema                  Require a final answer matching a JSON Schema file or inline JSON
   --lino-schema                  Require a final answer matching a Links Notation schema file or inline value
   --output-format, --format      Event format
                                  Choices: "json" (OpenCode), "lino" (Links Notation), "stream-json" (Claude NDJSON)
   --input-format                 Input format
-                                 Choices: "text" (default), "stream-json" (Claude JSONL)
+                                 Choices: "text" (default), "stream-json" (JSONL), "lino"
   --use-existing-claude-oauth    Use existing Claude OAuth credentials
                                  from ~/.claude/.credentials.json
   --system-message               Full override of the system message
@@ -399,7 +402,7 @@ Hosts that embed the CLI supply configuration through `LINK_ASSISTANT_AGENT_CONF
 
 ### JSON Output Standards
 
-The agent supports two JSON output format standards via the `--json-standard` option:
+See [headless protocols](../docs/headless-protocols.md) for OpenCode, Codex and Pi tool presets, minimal system prompts and unified bidirectional JSON or Links Notation streams. The two original `--json-standard` modes remain available below.
 
 #### OpenCode Standard (default)
 
