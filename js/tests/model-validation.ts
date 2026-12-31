@@ -1,4 +1,5 @@
-import { test, expect, describe, mock, beforeAll, afterAll } from 'bun:test';
+import { test, expect, describe, spyOn, beforeAll, afterAll } from 'bun:test';
+import { Provider } from '../src/provider/provider';
 
 /**
  * Unit tests for strict model validation
@@ -29,15 +30,41 @@ import { test, expect, describe, mock, beforeAll, afterAll } from 'bun:test';
  */
 
 describe('Model validation - parseModelWithResolution', () => {
-  // Note: These tests would require mocking the Instance.state and Provider module
-  // For now, we document the expected behavior
+  // Keep resolution independent of live catalogues, user config and credentials.
+  const model = { providerID: 'fixture', modelID: 'example' };
+  const fixture = {
+    providers: { fixture: { info: { models: { example: {} } } } },
+  } as Awaited<ReturnType<typeof Provider.state>>;
+  let restore: () => void;
+  beforeAll(() => {
+    const state = spyOn(Provider, 'state').mockResolvedValue(fixture);
+    restore = () => state.mockRestore();
+  });
+  afterAll(() => restore());
 
-  test.todo(
-    'should throw ModelNotFoundError for non-existent short model name'
-  );
-  test.todo('should resolve known short model names to correct provider');
-  test.todo('should parse explicit provider/model format correctly');
-  test.todo('should include helpful suggestion in error message');
+  test('rejects a missing short name instead of falling back', async () => {
+    await expect(
+      Provider.parseModelWithResolution('absent')
+    ).rejects.toBeInstanceOf(Provider.ModelNotFoundError);
+  });
+  test('resolves a known short name to its provider', async () => {
+    expect(await Provider.parseModelWithResolution('example')).toEqual(model);
+  });
+  test('keeps explicit provider and model IDs', async () => {
+    expect(await Provider.parseModelWithResolution('fixture/example')).toEqual(
+      model
+    );
+  });
+  test('suggests an available model after a failed lookup', async () => {
+    await expect(
+      Provider.parseModelWithResolution('absent')
+    ).rejects.toMatchObject({
+      data: {
+        modelID: 'absent',
+        suggestion: expect.stringContaining('fixture/example'),
+      },
+    });
+  });
 });
 
 describe('Finish reason inference - processor.ts', () => {
