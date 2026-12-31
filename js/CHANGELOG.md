@@ -1,5 +1,11 @@
 # @link-assistant/agent
 
+## 0.32.1
+
+### Patch Changes
+
+- 26fd4e4: Refresh dependencies, remove unused OpenTUI peers that prevented upgrading the Bash parser, use secure random IDs, and recover CI jobs that could not acquire a hosted runner.
+
 ## 0.32.0
 
 ### Minor Changes
