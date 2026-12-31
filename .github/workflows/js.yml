@@ -205,7 +205,9 @@ jobs:
   # separately in the integration and model workflows.
   test:
     name: Unit Tests (Bun on ${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    # Keep ARM on initial and human runs. Only automated recovery may
+    # switch to the Intel pool when GitHub could not provision a runner.
+    runs-on: ${{ matrix.os == 'macos-15' && github.triggering_actor == 'github-actions[bot]' && github.run_attempt != '1' && 'macos-15-intel' || matrix.os }}
     timeout-minutes: 20
     concurrency:
       group: check-${{ github.workflow }}-${{ github.ref }}-test-${{ matrix.os }}

@@ -227,13 +227,15 @@ describe('workflow token permissions', () => {
 });
 
 describe('CI timeout policy', () => {
-  test('every job declares timeout-minutes', () => {
+  test('every job declares a timeout of 1 to 30 minutes', () => {
     const missing = [];
 
     for (const { file, body } of workflows) {
       for (const jobId of listJobs(body)) {
         if (
-          !/^ {4}timeout-minutes:\s*\d+\s*$/m.test(getJobBlock(body, jobId))
+          !/^ {4}timeout-minutes:\s*(?:[1-9]|[12]\d|30)\s*$/m.test(
+            getJobBlock(body, jobId)
+          )
         ) {
           missing.push(`${file}:${jobId}`);
         }
@@ -357,7 +359,9 @@ describe('pipeline status gate', () => {
       expect([file, gate !== '']).toEqual([file, true]);
       expect([file, gate.match(/^ {4}if:(.*)$/m)?.[1].trim()]).toEqual([
         file,
-        'always()',
+        file === 'rerun-unacquired.yml'
+          ? "always() && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3"
+          : 'always()',
       ]);
       expect([file, listNeededJobs(gate).sort()]).toEqual([
         file,
