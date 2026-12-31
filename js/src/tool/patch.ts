@@ -59,8 +59,9 @@ export const PatchTool = Tool.define('patch', {
 async function apply(hunks: Patch.Hunk[], ctx: Tool.Context) {
   const fileChanges: Array<{
     filePath: string;
-    oldContent: string;
-    newContent: string;
+    original?: Buffer;
+    newContent: string | Buffer;
+    mode?: number;
     type: 'add' | 'update' | 'delete' | 'move';
     movePath?: string;
   }> = [];
@@ -83,7 +84,6 @@ async function apply(hunks: Patch.Hunk[], ctx: Tool.Context) {
 
         fileChanges.push({
           filePath,
-          oldContent,
           newContent,
           type: 'add',
         });
@@ -104,7 +104,25 @@ async function apply(hunks: Patch.Hunk[], ctx: Tool.Context) {
         // Read file and update time tracking (like edit tool does)
         if (FileTime.get(ctx.sessionID, filePath))
           await FileTime.assert(ctx.sessionID, filePath);
-        const oldContent = await fs.readFile(filePath, 'utf-8');
+        // A move without edits is a byte operation, including for binary files.
+        // Preserve ordinary permissions, never set privileged mode bits.
+        const mode = stats.mode & 0o777;
+        const original = await fs.readFile(filePath);
+        if (hunk.move_path && !hunk.chunks.length) {
+          fileChanges.push({
+            filePath,
+            original,
+            newContent: original,
+            mode,
+            type: 'move',
+            movePath: path.resolve(Instance.directory, hunk.move_path),
+          });
+          break;
+        }
+        const oldContent = new TextDecoder('utf-8', {
+          fatal: true,
+          ignoreBOM: true,
+        }).decode(original);
         let newContent = oldContent;
 
         // Apply the update chunks to get new content
@@ -128,8 +146,9 @@ async function apply(hunks: Patch.Hunk[], ctx: Tool.Context) {
 
         fileChanges.push({
           filePath,
-          oldContent,
+          original,
           newContent,
+          mode,
           type: hunk.move_path ? 'move' : 'update',
           movePath: hunk.move_path
             ? path.resolve(Instance.directory, hunk.move_path)
@@ -143,17 +162,17 @@ async function apply(hunks: Patch.Hunk[], ctx: Tool.Context) {
         // Check if file exists for deletion
         if (FileTime.get(ctx.sessionID, filePath))
           await FileTime.assert(ctx.sessionID, filePath);
-        const contentToDelete = await fs.readFile(filePath, 'utf-8');
+        const contentToDelete = await fs.readFile(filePath);
         const deleteDiff = createTwoFilesPatch(
           filePath,
           filePath,
-          contentToDelete,
+          contentToDelete.toString('utf8'),
           ''
         );
 
         fileChanges.push({
           filePath,
-          oldContent: contentToDelete,
+          original: contentToDelete,
           newContent: '',
           type: 'delete',
         });
@@ -184,8 +203,8 @@ async function apply(hunks: Patch.Hunk[], ctx: Tool.Context) {
   // Approvals may take time. Recheck the snapshots before the first write.
   for (const change of fileChanges) {
     if (
-      change.type !== 'add' &&
-      (await fs.readFile(change.filePath, 'utf8')) !== change.oldContent
+      change.original &&
+      !(await fs.readFile(change.filePath)).equals(change.original)
     )
       throw new Error('File changed while approving patch: ' + change.filePath);
     const target =
@@ -231,6 +250,7 @@ async function apply(hunks: Patch.Hunk[], ctx: Tool.Context) {
           // Write to new location
           await fs.writeFile(change.movePath, change.newContent, {
             flag: 'wx',
+            mode: change.mode,
           });
           // Remove original
           await fs.unlink(change.filePath);

@@ -1,5 +1,12 @@
 import { expect, test } from 'bun:test';
-import { symlink, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  symlink,
+  stat,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Instance } from '../src/project/instance';
@@ -203,3 +210,19 @@ test('tools catalogue honors the environment preset and explicit overrides', asy
   expect(codex).toContain('agent.tool.exec_command:');
   expect(codex).not.toContain('agent.tool.bash:');
 }, 15000);
+
+test('patch moves preserve non-UTF-8 bytes and executable permissions', () =>
+  workspace(async (dir) => {
+    const from = path.join(dir, 'original');
+    const to = path.join(dir, 'moved');
+    const bytes = Buffer.from([0xff, 0x00, 0x80, 0x0a]);
+    await writeFile(from, bytes, { mode: 0o700 });
+    const mode = (await stat(from)).mode;
+    await invoke('codex', 'apply_patch', {
+      input:
+        '*** Begin Patch\n*** Update File: original\n*** Move to: moved\n*** End Patch',
+    });
+    expect(await readFile(to)).toEqual(bytes);
+    expect((await stat(to)).mode).toBe(mode);
+    expect(await Bun.file(from).exists()).toBe(false);
+  }));
