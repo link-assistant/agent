@@ -86,21 +86,21 @@ Explicit CLI options always win over the env vars.
 
 ## Continuous Integration
 
-Tests are configured to run manually via GitHub Actions workflow dispatch.
+For changes in the relevant package or shared CI scripts, pushing a commit to a draft PR runs lint and Linux tests. Mark the PR ready for review to test the merge on the full platform matrix and check the packaged artifacts. Later pushes to a ready PR also run the full suite. Main pushes include release validation.
 
 ### Triggering CI Tests Manually
 
-1. Go to the [Actions tab](https://github.com/link-assistant/agent/actions)
-2. Select the "Tests" workflow
-3. Click "Run workflow" button
-4. Select the branch you want to test
-5. Click "Run workflow" to start the test run
+1. Open [Actions](https://github.com/link-assistant/agent/actions) and choose **JS CI/CD Pipeline** or **Rust CI/CD Pipeline**.
+2. Select **Run workflow** and the revision to test.
+3. Set `release_mode` to **checks** before starting the run. The default on main requests a release.
 
-The CI workflow will:
+Use **Integration Tests** for live provider tests and **Model Tests** for a specific model. These workflows can incur provider charges.
 
-1. Install dependencies
-2. Run unit tests with `bun test`
-3. Run the basic integration test
+### Diagnosing CI failures
+
+If GitHub cannot assign a hosted runner, **Rerun unacquired jobs** verifies the attempt, the check annotations and the latest run before requesting up to two retries. An automated macOS retry uses the Intel pool. A manual rerun keeps the original architecture. For a mixed failure, inspect the failed steps and fix the underlying issue first.
+
+Repository variable `PIPELINE_STATUS_VERBOSE=1` traces runner recovery. Set `DEPENDENCY_GRAPH_DEBUG=1` to include the GitHub request ID for a failed dependency comparison. Both default to off. If comparison is unavailable, check Actions read access and enable **Dependency graph** in the repository's code security settings. PRs still run both lockfile audits. A main push fails the security check until access is available.
 
 ## Test Structure
 

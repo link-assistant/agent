@@ -66,9 +66,25 @@ test('dependency comparison distinguishes access issues from invalid or transien
   expect(await graphAvailable(() => [], env)).toBe(true);
   await expect(graphAvailable(() => ({}), env)).rejects.toThrow('Malformed');
   const denied = () => {
-    throw new HttpError(403);
+    throw new HttpError(403, 'Forbidden', {
+      requestId: 'trace-359',
+      body: 'private',
+    });
   };
-  expect(await graphAvailable(denied, env)).toBe(false);
+  const traces = [];
+  const trace = (message) => traces.push(message);
+  expect(await graphAvailable(denied, env, trace)).toBe(false);
+  expect(traces).toHaveLength(0);
+  await graphAvailable(denied, { ...env, DEPENDENCY_GRAPH_DEBUG: '1' }, trace);
+  expect(traces[0]).toContain('trace-359');
+  expect(traces[0]).not.toContain('private');
+  await expect(
+    graphAvailable(() => {
+      throw new HttpError(403, 'Forbidden', {
+        body: 'API rate limit exceeded',
+      });
+    }, env)
+  ).rejects.toThrow('HTTP 403');
   await expect(
     graphAvailable(denied, {
       GITHUB_EVENT_NAME: 'push',

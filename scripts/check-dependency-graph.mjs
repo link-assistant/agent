@@ -2,9 +2,9 @@
 // the compare endpoint proves. Both lockfile audits still run independently.
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { githubApi, HttpError } from './github-api.mjs';
+import { describe, githubApi, HttpError } from './github-api.mjs';
 
-export async function graphAvailable(request, env) {
+export async function graphAvailable(request, env, trace = console.error) {
   const pr = env.GITHUB_EVENT_NAME === 'pull_request';
   const base = pr ? env.BASE_SHA : env.GITHUB_BEFORE_SHA;
   const head = pr ? env.HEAD_SHA : env.GITHUB_SHA;
@@ -26,6 +26,9 @@ export async function graphAvailable(request, env) {
     }
     return true;
   } catch (error) {
+    if (env.DEPENDENCY_GRAPH_DEBUG === '1') {
+      trace(`[dependency-graph] ${describe(error)}`);
+    }
     if (
       !(error instanceof HttpError) ||
       ![403, 404].includes(error.status) ||

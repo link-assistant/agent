@@ -88,6 +88,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          DEPENDENCY_GRAPH_DEBUG: ${{ vars.DEPENDENCY_GRAPH_DEBUG || '0' }}
           GITHUB_BEFORE_SHA: ${{ github.event.before }}
         run: node scripts/check-dependency-graph.mjs
 
