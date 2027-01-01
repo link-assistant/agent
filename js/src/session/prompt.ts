@@ -54,7 +54,7 @@ import {
 import {
   compactionContextLimit,
   estimateInputTokens,
-  saveHistory,
+  loadConversation,
   prepareHistory,
   requestMessages,
   resolveModel,
@@ -327,12 +327,8 @@ export namespace SessionPrompt {
       log.info(() => ({ message: 'loop', step, sessionID }));
       await Bus.publish(Session.Event.BeforeStep, { sessionID, step });
       if (abort.aborted) break;
-      let msgs = history
-        ? await Session.messages({ sessionID })
-        : await MessageV2.filterCompacted(MessageV2.stream(sessionID));
-      const historyFile = history
-        ? await saveHistory(sessionID, msgs, history)
-        : undefined;
+      const { messages, links, overview } = await loadConversation(sessionID);
+      let msgs = messages;
       historyDirty = false;
 
       let lastUser: MessageV2.User | undefined;
@@ -504,7 +500,7 @@ export namespace SessionPrompt {
         // Re-throw the error so it can be handled by the caller
         throw error;
       }
-      const compactionModelContextLimit = history
+      const compactionModelContextLimit = config.disableAutocompact
         ? undefined
         : await compactionContextLimit(lastUser);
 
@@ -635,7 +631,8 @@ export namespace SessionPrompt {
       }
 
       // pending compaction
-      if (!history && task?.type === 'compaction') {
+      if (!config.disableAutocompact && task?.type === 'compaction') {
+        historyDirty = true;
         // Use compaction model cascade if configured (#232)
         const compactionModelConfig = lastUser.compactionModel;
         const cascade = compactionModelConfig?.compactionModels;
@@ -694,6 +691,7 @@ export namespace SessionPrompt {
 
             try {
               compactionResult = await SessionCompaction.process({
+                previous: overview,
                 messages: msgs,
                 parentID: lastUser.id,
                 abort,
@@ -729,6 +727,7 @@ export namespace SessionPrompt {
               ? compactionModelConfig.modelID
               : model.modelID;
           const result = await SessionCompaction.process({
+            previous: overview,
             messages: msgs,
             parentID: lastUser.id,
             abort,
@@ -744,10 +743,17 @@ export namespace SessionPrompt {
         continue;
       }
 
+      const compact = (replayLastUser = false) =>
+        SessionCompaction.create({
+          sessionID,
+          model: lastUser.model,
+          user: lastUser,
+          replayLastUser,
+        });
       // context overflow, needs compaction
       let estimatedInputTokens = history ? 0 : estimateInputTokens(msgs);
       if (
-        !history &&
+        !config.disableAutocompact &&
         lastFinished &&
         lastFinished.summary !== true &&
         SessionCompaction.isOverflow({
@@ -758,10 +764,7 @@ export namespace SessionPrompt {
           estimatedInputTokens,
         })
       ) {
-        await SessionCompaction.create({
-          sessionID,
-          model: lastUser.model,
-        });
+        await compact(!!history && msgs.at(-1)?.info.id === lastUser.id);
         continue;
       }
 
@@ -801,9 +804,8 @@ export namespace SessionPrompt {
         messages: msgs,
         agent,
       });
-      historyDirty = true;
       const processor = SessionProcessor.create({
-        assistantMessage: (await Session.updateMessage({
+        assistantMessage: {
           id: Identifier.occurrence(
             'message',
             sessionID,
@@ -830,7 +832,7 @@ export namespace SessionPrompt {
             created: Date.now(),
           },
           sessionID,
-        })) as MessageV2.Assistant,
+        },
         sessionID: sessionID,
         model: model.info ?? { id: model.modelID },
         providerID: model.providerID,
@@ -875,6 +877,36 @@ export namespace SessionPrompt {
         },
       };
 
+      if (history || links || overview) {
+        const window = prepareHistory({
+          options: history,
+          links,
+          overview,
+          msgs,
+          system,
+          tools,
+          providerID: model.providerID,
+          context: model.info?.unlimited
+            ? undefined
+            : model.info?.limit?.context,
+        });
+        // Compact the complete active segment before the rolling window
+        // would discard any of it. Never compact a fresh summary again.
+        if (
+          !config.disableAutocompact &&
+          lastFinished &&
+          !lastFinished.summary &&
+          window.messages.length < msgs.length
+        ) {
+          await compact(!!history && msgs.at(-1)?.info.id === lastUser.id);
+          continue;
+        }
+        msgs = window.messages;
+        estimatedInputTokens = window.estimatedInputTokens;
+      }
+
+      historyDirty = true;
+      await Session.updateMessage(processor.message);
       if (step === 1) {
         // Fire-and-forget on purpose: the summary runs alongside the turn. The
         // `void` marks that, and the `.catch` keeps a summarization failure
@@ -892,23 +924,7 @@ export namespace SessionPrompt {
         });
       }
 
-      if (history && historyFile) {
-        const window = prepareHistory({
-          options: history,
-          file: historyFile,
-          msgs,
-          system,
-          tools,
-          providerID: model.providerID,
-          context: model.info?.unlimited
-            ? undefined
-            : model.info?.limit?.context,
-        });
-        msgs = window.messages;
-        estimatedInputTokens = window.estimatedInputTokens;
-      }
-
-      const safeModelMessages = await requestMessages(msgs, model);
+      const safeModelMessages = await requestMessages(msgs, model, overview);
 
       // Verbose logging: output request details for debugging
       if (isVerbose()) {
@@ -1133,19 +1149,11 @@ export namespace SessionPrompt {
           });
           break;
         }
-        await SessionCompaction.create({
-          sessionID,
-          model: lastUser.model,
-        });
+        await compact();
       }
       continue;
     }
-    if (history && historyDirty)
-      await saveHistory(
-        sessionID,
-        await Session.messages({ sessionID }),
-        history
-      );
+    if (history && historyDirty) await loadConversation(sessionID);
     if (!history) SessionCompaction.prune({ sessionID });
     for await (const item of MessageV2.stream(sessionID)) {
       // Cancellation can precede creation of the first assistant message.

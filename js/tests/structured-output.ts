@@ -88,6 +88,7 @@ async function runGateway({
   const requests: Record<string, any>[] = [];
   const linked = args.includes('--conversation-history-as-a-file-link');
   const snapshots: string[] = [];
+  let transcript: URL | undefined;
   function historyURL() {
     const url = requests
       .at(-1)
@@ -101,8 +102,10 @@ async function runGateway({
       if (!request.url.endsWith('/v1/chat/completions'))
         return new Response(null, { status: 404 });
       requests.push((await request.json()) as Record<string, any>);
-      if (linked && historyURL())
-        snapshots.push(await readFile(historyURL(), 'utf8'));
+      if (linked && historyURL()) {
+        transcript = historyURL();
+        snapshots.push(await readFile(transcript!, 'utf8'));
+      }
       const response = responses[requests.length - 1];
       if (typeof response === 'function') return response(historyURL());
       return response ?? new Response('Unexpected request', { status: 400 });
@@ -158,6 +161,10 @@ async function runGateway({
                 apiKey: 'mock-token',
               },
               models: {
+                'summary-test': {
+                  name: 'summary-test',
+                  limit: { context: 128000, output: 4096 },
+                },
                 [model]: {
                   name: model,
                   reasoning: true,
@@ -187,10 +194,7 @@ async function runGateway({
     return {
       status,
       snapshots,
-      history:
-        linked && historyURL()
-          ? await readFile(historyURL(), 'utf8')
-          : undefined,
+      history: transcript ? await readFile(transcript, 'utf8') : undefined,
       stdout,
       events,
       stderr,
@@ -775,4 +779,261 @@ test('the read tool can retrieve a request evicted from the live window', async 
   const result = run.requests[2].messages.at(-1);
   expect(result.role).toBe('tool');
   expect(result.content).toContain('Remember the word kumquat');
+}, 30000);
+
+const saveCheckpoints = '--save-compaction-checkpoints';
+const runningSummary = '--conversation-summary';
+const autoCompact = '--auto-compaction';
+const same = ['--compaction-models', '(same)'];
+
+function overviewReply(content: string) {
+  return Response.json({
+    id: 'overview',
+    object: 'chat.completion',
+    created: 0,
+    model,
+    choices: [
+      {
+        index: 0,
+        message: { role: 'assistant', content },
+        finish_reason: 'stop',
+      },
+    ],
+    usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+  });
+}
+
+function contextError() {
+  return Response.json(
+    {
+      error: {
+        message: 'maximum context length is 100 tokens',
+        code: 'context_length_exceeded',
+      },
+    },
+    { status: 400 }
+  );
+}
+
+test('linked auto-compaction saves two checkpoints, updates only at boundaries and reads an older checkpoint', async () => {
+  const run = await runGateway({
+    args: [
+      linkHistory,
+      autoCompact,
+      saveCheckpoints,
+      runningSummary,
+      '--conversation-history-max-messages',
+      '3',
+      '--system-message',
+      'Stay focused.',
+      '--compaction-models',
+      '(schema-gateway/summary-test same)',
+    ],
+    stdin: 'one\ntwo\nthree\nfour\nfive\n',
+    responses: [
+      replyText('original answer'),
+      replyText('second'),
+      replyText('checkpoint alpha'),
+      overviewReply('overview A'),
+      replyText('third'),
+      replyText('fourth'),
+      replyText('checkpoint beta'),
+      overviewReply('overview B'),
+      (url) =>
+        replyTool(
+          'read',
+          JSON.stringify({
+            filePath: fileURLToPath(url).replace(
+              '.unified-opencode.jsonl',
+              '.checkpoints.jsonl'
+            ),
+            offset: 0,
+            limit: 1,
+          })
+        ),
+      replyText('retrieved'),
+    ],
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(run.requests.map((r) => r.model)).toEqual([
+    model,
+    model,
+    'summary-test',
+    'summary-test',
+    model,
+    model,
+    'summary-test',
+    'summary-test',
+    model,
+    model,
+  ]);
+  const bodies = run.requests.map((r) => JSON.stringify(r.messages));
+  expect(bodies[2]).toContain('original answer');
+  expect(bodies[2]).not.toContain('three');
+  expect(run.requests[4].messages.at(-1).content).toBe('three');
+  expect(bodies[3]).toContain('checkpoint alpha');
+  expect(bodies[4]).toContain('Stay focused.');
+  expect(bodies[4]).toContain('overview A');
+  expect(bodies[4]).toContain('checkpoint alpha');
+  expect(bodies[4]).not.toContain('original answer');
+  expect(bodies[5]).toContain('overview A');
+  expect(bodies[7]).toContain('overview A');
+  expect(bodies[7]).toContain('checkpoint beta');
+  expect(bodies[7]).not.toContain('original answer');
+  expect(bodies[8]).toContain('overview B');
+  expect(bodies[8]).toContain('.checkpoints.jsonl');
+  expect(bodies[8]).not.toContain('checkpoint alpha');
+  const result = run.requests[9].messages.at(-1);
+  expect(result.role).toBe('tool');
+  expect(result.content).toContain('checkpoint alpha');
+  expect(result.content).not.toContain('checkpoint beta');
+  const rows = run
+    .history!.trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  expect(
+    rows.filter((r) => r.info.checkpoint).map((r) => r.info.conversationSummary)
+  ).toEqual(['overview A', 'overview B']);
+  expect(run.history).toContain('original answer');
+  expect(run.history).toContain('retrieved');
+}, 30000);
+
+test('linked reset can compact before dropping a turn without opting into either saved feature', async () => {
+  const run = await runGateway({
+    serverMode: true,
+    args: [
+      linkHistory,
+      autoCompact,
+      ...same,
+      '--conversation-history-mode',
+      'reset',
+      '--conversation-history-max-messages',
+      '1',
+    ],
+    continued: true,
+    responses: [
+      replyText('first'),
+      replyText('short recap'),
+      replyText('done'),
+    ],
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(run.requests).toHaveLength(3);
+  expect(JSON.stringify(run.requests[2].messages)).toContain('short recap');
+  expect(run.history).not.toContain('"checkpoint":');
+  expect(run.history).not.toContain('conversationSummary');
+}, 30000);
+
+test('default overflow recovery adds no history link, checkpoint index or overview request', async () => {
+  const run = await runGateway({
+    args: same,
+    responses: [contextError(), replyText('ordinary recap'), replyText('done')],
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(run.requests).toHaveLength(3);
+  const prompt = JSON.stringify(run.requests[2].messages);
+  expect(prompt).toContain('ordinary recap');
+  expect(prompt).not.toContain('file://');
+  expect(prompt).not.toContain('.checkpoints.jsonl');
+  expect(prompt).not.toContain('Conversation summary through');
+}, 30000);
+
+test('provider overflow generates a running summary without requiring a transcript or checkpoint index', async () => {
+  const run = await runGateway({
+    args: [runningSummary, ...same],
+    responses: [
+      contextError(),
+      replyText('checkpoint only'),
+      overviewReply('running state'),
+      replyText('done'),
+    ],
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(run.requests).toHaveLength(4);
+  const prompt = JSON.stringify(run.requests[3].messages);
+  expect(prompt).toContain('running state');
+  expect(prompt).not.toContain('.checkpoints.jsonl');
+  expect(prompt).not.toContain('file://');
+}, 30000);
+
+test('checkpoint recall works without a transcript or running summary', async () => {
+  const run = await runGateway({
+    args: [saveCheckpoints, ...same],
+    responses: [
+      contextError(),
+      replyText('first checkpoint'),
+      replyText('done'),
+    ],
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(run.requests).toHaveLength(3);
+  expect(run.requests[2].messages[0].content).toContain('.checkpoints.jsonl');
+  expect(run.requests[2].messages[0].content).not.toContain(
+    'Full conversation history'
+  );
+}, 30000);
+
+test('disabling auto-compaction does not implicitly enable it for either summary option', async () => {
+  const run = await runGateway({
+    args: ['--no-auto-compaction', saveCheckpoints, runningSummary, ...same],
+    responses: [contextError()],
+  });
+  expect(run.status, run.context).toBe(1);
+  expect(run.requests).toHaveLength(1);
+}, 30000);
+
+test('failed linked compaction does not advance the index or running summary', async () => {
+  const run = await runGateway({
+    args: [linkHistory, autoCompact, saveCheckpoints, runningSummary, ...same],
+    responses: [contextError(), contextError()],
+  });
+  expect(run.status, run.context).toBe(1);
+  expect(run.requests).toHaveLength(2);
+  expect(run.history).toContain('Conversation history too large to compact');
+  expect(run.history).not.toContain('"checkpoint":');
+  expect(run.history).not.toContain('conversationSummary');
+}, 30000);
+
+test('a failed overview refresh keeps the previous summary and the new checkpoint', async () => {
+  const run = await runGateway({
+    args: [
+      linkHistory,
+      autoCompact,
+      runningSummary,
+      saveCheckpoints,
+      ...same,
+      '--conversation-history-max-messages',
+      '1',
+    ],
+    stdin: 'one\ntwo\nthree\n',
+    responses: [
+      replyText('first'),
+      replyText('first recap'),
+      overviewReply('previous state'),
+      replyText('second'),
+      replyText('second recap'),
+      contextError(),
+      replyText('finished'),
+    ],
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(run.requests).toHaveLength(7);
+  const prompt = JSON.stringify(run.requests.at(-1)!.messages);
+  expect(prompt).toContain('previous state');
+  expect(prompt).toContain('second recap');
+  expect(run.history!.match(/"checkpoint":true/g)).toHaveLength(2);
+  expect(run.history!.match(/"conversationSummary":/g)).toHaveLength(1);
+}, 30000);
+
+test('an incomplete compaction cannot become a checkpoint or generate an overview', async () => {
+  const run = await runGateway({
+    args: [linkHistory, autoCompact, runningSummary, saveCheckpoints, ...same],
+    responses: [contextError(), replyText('unfinished', 'length')],
+  });
+  expect(run.status, run.context).toBe(1);
+  expect(run.requests).toHaveLength(2);
+  expect(run.history).toContain(
+    'Compaction did not produce a complete checkpoint summary'
+  );
+  expect(run.history).not.toContain('"checkpoint":');
 }, 30000);

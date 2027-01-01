@@ -293,6 +293,7 @@ export namespace MessageV2 {
 
   export const CompactionPart = PartBase.extend({
     type: z.literal('compaction'),
+    replayLastUser: z.boolean().optional(),
   }).meta({
     ref: 'CompactionPart',
   });
@@ -575,6 +576,8 @@ export namespace MessageV2 {
       root: z.string(),
     }),
     summary: z.boolean().optional(),
+    checkpoint: z.boolean().optional(),
+    conversationSummary: z.string().optional(),
     cost: z.number(),
     tokens: z.object({
       input: z.number(),
@@ -975,19 +978,33 @@ export namespace MessageV2 {
   );
 
   export async function filterCompacted(
-    stream: AsyncIterable<MessageV2.WithParts>
+    stream: AsyncIterable<MessageV2.WithParts> | Iterable<MessageV2.WithParts>
   ) {
     const result = [] as MessageV2.WithParts[];
     const completed = new Set<string>();
+    let replay = false;
     for await (const msg of stream) {
-      result.push(msg);
-      if (
-        msg.info.role === 'user' &&
-        completed.has(msg.info.id) &&
-        msg.parts.some((part) => part.type === 'compaction')
-      )
+      if (replay) {
+        // A new request triggered rolling before it was answered. Keep
+        // the original request (including files) after the summary in
+        // model context, without duplicating it in the stored transcript.
+        if (msg.info.role === 'user') result.splice(result.length - 2, 0, msg);
         break;
-      if (msg.info.role === 'assistant' && msg.info.summary && msg.info.finish)
+      }
+      result.push(msg);
+      if (msg.info.role === 'user' && completed.has(msg.info.id)) {
+        const marker = msg.parts.find((part) => part.type === 'compaction');
+        if (marker) {
+          if (!marker.replayLastUser) break;
+          replay = true;
+        }
+      }
+      if (
+        msg.info.role === 'assistant' &&
+        msg.info.summary &&
+        msg.info.finish &&
+        !msg.info.error
+      )
         completed.add(msg.info.parentID);
     }
     result.reverse();

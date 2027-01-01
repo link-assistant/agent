@@ -163,7 +163,12 @@ export function* historyRecords(
           user.system = [info.system, appendSystem].filter(Boolean).join('\n');
         yield { info: user, parts };
       } else {
-        const { structuredOutput, ...assistant } = info;
+        const {
+          structuredOutput,
+          checkpoint,
+          conversationSummary,
+          ...assistant
+        } = info;
         yield {
           info: {
             ...assistant,
@@ -210,10 +215,48 @@ export async function writeHistory(
   messages: Message[],
   options: HistoryFile
 ) {
+  return writeRecords(
+    directory,
+    sessionID,
+    options.standard,
+    options.format,
+    historyRecords(messages, options.standard, cwd)
+  );
+}
+
+export async function writeCheckpoints(
+  directory: string,
+  sessionID: string,
+  records: object[]
+) {
+  // Reverting past the first checkpoint must also clear the old snapshot.
+  if (!records.length) {
+    const file = historyPath(directory, sessionID, 'checkpoints', 'jsonl');
+    await rm(file, { force: true });
+    return;
+  }
+  return writeRecords(directory, sessionID, 'checkpoints', 'jsonl', records);
+}
+
+function historyPath(
+  directory: string,
+  sessionID: string,
+  standard: string,
+  format: HistoryFile['format']
+) {
   if (!/^ses[a-zA-Z0-9_-]+$/.test(sessionID))
     throw new Error('Invalid history session ID');
-  const { standard, format } = options;
-  const file = path.join(directory, `${sessionID}.${standard}.${format}`);
+  return path.join(directory, `${sessionID}.${standard}.${format}`);
+}
+
+async function writeRecords(
+  directory: string,
+  sessionID: string,
+  standard: string,
+  format: HistoryFile['format'],
+  records: Iterable<object>
+) {
+  const file = historyPath(directory, sessionID, standard, format);
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const temp = file + '.' + randomUUID();
   const handle = await open(temp, 'wx', 0o600);
@@ -221,7 +264,7 @@ export async function writeHistory(
     try {
       let buffer = format === 'json' ? '[\n' : '';
       let first = true;
-      for (const record of historyRecords(messages, standard, cwd)) {
+      for (const record of records) {
         const json = JSON.stringify(record, null, format === 'json' ? 2 : 0);
         if (format === 'json') buffer += (first ? '' : ',\n') + json;
         else
