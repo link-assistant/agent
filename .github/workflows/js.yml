@@ -358,6 +358,8 @@ jobs:
     if: ${{ !cancelled() && needs.release-preflight.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.lint.result == 'success' && needs.test.result == 'success' && needs.verbose-integration.result == 'success' && needs.package-install.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
+    env:
+      NPM_REGISTRY_DEBUG: ${{ vars.NPM_REGISTRY_DEBUG || '0' }}
     concurrency:
       group: main-writer-${{ github.repository }}-main
       cancel-in-progress: false
@@ -466,6 +468,8 @@ jobs:
     if: ${{ !cancelled() && needs.release-preflight.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.inputs.release_mode == 'instant' && needs.lint.result == 'success' && needs.test.result == 'success' && needs.verbose-integration.result == 'success' && needs.package-install.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
+    env:
+      NPM_REGISTRY_DEBUG: ${{ vars.NPM_REGISTRY_DEBUG || '0' }}
     concurrency:
       group: main-writer-${{ github.repository }}-main
       cancel-in-progress: false

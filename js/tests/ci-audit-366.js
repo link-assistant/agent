@@ -1,3 +1,4 @@
+import { requireFormattedRelease } from '../../scripts/release-badge.mjs';
 import { checkStoredAnalysis } from '../../scripts/check-stored-analysis.mjs';
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -214,4 +215,27 @@ test('CodeQL requires the same upload and merge commit on every page', async () 
   expect(read('.github/workflows/security.yml')).toContain(
     'steps.analyze.outputs.sarif-id'
   );
+});
+
+test('both Rust workflows require affirmative registry verification', () => {
+  const workflow = read('.github/workflows/rust.yml');
+  expect(workflow).not.toContain('steps.publish.outcome');
+  expect(
+    workflow.match(/steps.publish.outputs.published == 'true'/g)
+  ).toHaveLength(4);
+  expect(read('scripts/publish-to-crates.mjs')).not.toContain(
+    'treating as published'
+  );
+});
+
+test('release updates must confirm the expected page and badge', () => {
+  const page = { id: 42, body: 'notes\n\n---\n\nbadge' };
+  requireFormattedRelease(page, '42', 'badge');
+  for (const invalid of [
+    null,
+    { ...page, id: 43 },
+    { ...page, body: 'notes' },
+  ]) {
+    expect(() => requireFormattedRelease(invalid, '42', 'badge')).toThrow();
+  }
 });

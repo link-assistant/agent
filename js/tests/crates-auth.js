@@ -224,7 +224,10 @@ test('no second publish for ambiguous upload, validation, index lag, or version 
   expect((await conflict.publish()).success).toBe(true);
   expect(conflict.uploads).toHaveLength(1);
   const lag = publisher([success], { visible: false });
-  expect((await lag.publish()).publishCommandSucceeded).toBe(true);
+  const outcome = await lag.publish();
+  expect(outcome.publishCommandSucceeded).toBe(true);
+  expect(outcome.success).toBe(false);
+  expect(outcome.error.verificationFailed).toBe(true);
   expect(lag.uploads).toHaveLength(1);
 });
 

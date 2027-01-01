@@ -28,7 +28,12 @@ const PACKAGE_NAME = '@link-assistant/agent';
 // Load locked dependencies through the shared loader, which normalizes the
 // CommonJS namespace shape Node.js 23+ returns (see scripts/use-module.mjs).
 import { useModule } from './use-module.mjs';
-import { hasFormattedNpmBadge, npmVersionBadge } from './release-badge.mjs';
+import { requirePublicRelease } from './github-release.mjs';
+import {
+  hasFormattedNpmBadge,
+  npmVersionBadge,
+  requireFormattedRelease,
+} from './release-badge.mjs';
 
 // Import link-foundation libraries
 const { $ } = await useModule('command-stream');
@@ -201,9 +206,15 @@ try {
 
   // Update the release using JSON input to properly handle special characters
   const updatePayload = JSON.stringify({ body: formattedBody });
-  await $`gh api repos/${repository}/releases/${releaseId} -X PATCH --input -`.run(
-    { stdin: updatePayload }
+  const updated =
+    await $`gh api repos/${repository}/releases/${releaseId} -X PATCH --input -`.run(
+      { stdin: updatePayload, capture: true }
+    );
+  const receipt = requirePublicRelease(
+    JSON.parse(updated.stdout),
+    releaseData.tag_name
   );
+  requireFormattedRelease(receipt, releaseId, npmBadge);
 
   console.log(`✅ Formatted release notes for v${versionWithoutV}`);
   if (prNumber) {
