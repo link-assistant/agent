@@ -1,5 +1,11 @@
 # @link-assistant/agent
 
+## 0.33.0
+
+### Minor Changes
+
+- a4c2bc7: Add `--conversation-history-as-a-file-link` to keep a complete local transcript and roll the model context continuously or in resets without compaction. Choose JSON, JSONL or Links Notation and OpenCode, Codex, Pi or unified records.
+
 ## 0.32.2
 
 ### Patch Changes
