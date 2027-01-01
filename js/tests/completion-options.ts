@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import yargs from 'yargs/yargs';
@@ -24,8 +24,6 @@ async function runWithProvider(input: {
   const providerID = input.providerID ?? 'completion-test';
   const requests: Record<string, any>[] = [];
   const dir = await mkdtemp(join(tmpdir(), 'agent-completion-options-'));
-  const catalogue = join(dir, 'models.json');
-  await writeFile(catalogue, '{}');
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
@@ -115,6 +113,8 @@ async function runWithProvider(input: {
     const proc = Bun.spawn({
       cmd: [
         process.execPath,
+        '--preload',
+        join(import.meta.dir, 'fixtures/mock-token-count.ts'),
         cli,
         '--model',
         `${providerID}/${model}`,
@@ -141,7 +141,11 @@ async function runWithProvider(input: {
       killSignal: 'SIGKILL',
       env: {
         ...process.env,
-        MODELS_DEV_API_JSON: catalogue,
+        MODELS_DEV_API_JSON: join(
+          import.meta.dir,
+          'fixtures/empty-catalogue.json'
+        ),
+        LINK_ASSISTANT_AGENT_TRACE_STREAM: '1',
         XDG_DATA_HOME: join(dir, 'data'),
         XDG_CACHE_HOME: join(dir, 'cache'),
         XDG_CONFIG_HOME: join(dir, 'config'),
@@ -178,6 +182,8 @@ async function runWithProvider(input: {
       proc.exited,
     ]);
     expect(status, `${stdout}\n${stderr}`).toBe(0);
+    expect(stderr).toContain('system.ready');
+    expect(stderr).not.toContain('tokenizer.load');
     const events = stdout
       .split('\n')
       .filter((line) => line.startsWith('{'))

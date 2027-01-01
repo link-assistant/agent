@@ -111,16 +111,11 @@ async function runGateway({
   try {
     if (schemaFile)
       await Bun.write(join(directory, 'verdict.schema'), schemaFile);
-    await Bun.write(join(directory, 'link-assistant-agent', 'version'), '9');
-    await Bun.write(
-      join(directory, 'link-assistant-agent', 'models.json'),
-      JSON.stringify({
-        opencode: { id: 'opencode', name: 'OpenCode', env: [], models: {} },
-      })
-    );
     const proc = Bun.spawn({
       cmd: [
         process.execPath,
+        '--preload',
+        join(import.meta.dir, 'fixtures/mock-token-count.ts'),
         join(import.meta.dir, '../src/index.js'),
         ...args,
         '--model',
@@ -146,7 +141,11 @@ async function runGateway({
       stderr: 'pipe',
       env: {
         ...process.env,
-        XDG_CACHE_HOME: directory,
+        MODELS_DEV_API_JSON: join(
+          import.meta.dir,
+          'fixtures/empty-catalogue.json'
+        ),
+        XDG_CACHE_HOME: join(directory, 'cache'),
         XDG_CONFIG_HOME: directory,
         XDG_DATA_HOME: directory,
         XDG_STATE_HOME: directory,

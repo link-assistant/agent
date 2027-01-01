@@ -54,6 +54,8 @@ async function withGateway(
     const proc = Bun.spawn({
       cmd: [
         process.execPath,
+        '--preload',
+        join(import.meta.dir, 'fixtures/mock-token-count.ts'),
         join(import.meta.dir, '../src/index.js'),
         '--model',
         `${providerID}/${model}`,
@@ -72,6 +74,13 @@ async function withGateway(
       stderr: 'pipe',
       env: {
         ...process.env,
+        MODELS_DEV_API_JSON: join(
+          import.meta.dir,
+          'fixtures/empty-catalogue.json'
+        ),
+        XDG_CACHE_HOME: join(directory, 'cache'),
+        XDG_CONFIG_HOME: join(directory, 'config'),
+        XDG_STATE_HOME: join(directory, 'state'),
         XDG_DATA_HOME: directory,
         LINK_ASSISTANT_AGENT_CONFIG_CONTENT: JSON.stringify({
           provider: {
