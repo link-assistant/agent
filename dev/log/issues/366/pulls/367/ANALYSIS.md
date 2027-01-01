@@ -103,3 +103,15 @@ python3 experiments/issue-366/audit.py "$ROOT"
 bun experiments/issue-366/workflows.mjs "$ROOT"
 node "$ROOT/js/scripts/check-status-gate-covers-all-jobs.mjs" .github/workflows/*.yml
 ```
+
+### PR verification follow-up
+
+In [macOS job 164530079007](https://github.com/link-assistant/agent/actions/runs/53128671309/job/164530079007) at f13aa56, one of 1,391 tests failed. See `pr-logs/macos-164530079007.log.gz` lines 1593–1620. The direct completion test reached model resolution at 11:30:55.390 and then lost the child with exit 137 at its 15-second SIGKILL deadline (15,231.88 ms elapsed). The next request took 8,821 ms. There was no provider error. The runner did not record a stack at termination, so the reason for the precise length of that stall remains uncertain.
+
+The next cold operation in that path initializes the o200k vocabulary for “Hello”. With the new opt-in `LINK_ASSISTANT_AGENT_TRACE_STREAM=1` lifecycle events, the direct test on the original fixture fails the isolation assertion (`pr-logs/bpe-before.log.gz`). The trace shows tokenizer.load and tokenizer.ready before system.environment. Three mock gateway suites now use a child-only Bun preload for token counting. It uses the application's existing estimate and preserves the request, context and response checks. The dedicated tokenizer test now requires the exact real BPE result. Production counting and deadlines are unchanged.
+
+The related compaction test also exceeded Bun's local default five seconds with the ordinary catalogue refresh path (`pr-logs/network-before.log.gz`). It passed in 186 ms using an explicit empty catalogue. The four suites now use that offline input and gateway caches are separate from session data. Run the following in js. The result was 69 passes and 291 assertions (`pr-logs/bpe-after.log.gz`).
+
+```sh
+bun test ./tests/completion-options.ts ./tests/provider-session-id.ts ./tests/structured-output.ts ./tests/token.ts ./tests/compaction-model.ts
+```
