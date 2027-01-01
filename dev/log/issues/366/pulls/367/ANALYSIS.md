@@ -115,3 +115,11 @@ The related compaction test also exceeded Bun's local default five seconds with 
 ```sh
 bun test ./tests/completion-options.ts ./tests/provider-session-id.ts ./tests/structured-output.ts ./tests/token.ts ./tests/compaction-model.ts
 ```
+
+### Live verbose HTTP gate
+
+[Job 164530078887](https://github.com/link-assistant/agent/actions/runs/53128671309/job/164530078887) on the same revision found another false negative. See `pr-logs/verbose-164530078887.log.gz` (selected HTTP details redacted, original line numbers). At 11:46:50 UTC lines 1469, 1506–1517, 1676–1681 and 1712–1717 record verbose mode, a chat POST, HTTP 503 and its body. Disabling 429 retries leaves server-error and SDK retries active. Lines 10241–10245 scheduled another retry. The test reached its 110-second child deadline, then reported zero bytes at 10248 and failed at 10268. The agent had logged the exchange within two seconds.
+
+The reproduction in [command-stream 279](https://github.com/link-foundation/command-stream/issues/279) isolates the lost capture. The kill path constructs a result with empty stdout. Waiting longer still couples this logging test to provider availability. Keep the live request and check the first complete chat exchange by caller, call number and URL. Drain stderr concurrently, scan the captured output for exposed keys, and stop and reap the direct child when all three records arrive. Missing logs still fail, an unrelated successful catalogue request cannot satisfy the check, and release jobs still depend on it. No production retry setting changed.
+
+Run `cd js && bun test ./tests/verbose-http-log.js`. Eleven tests passed including a real CLI against a local persistent 503, with one request and full log checks (`pr-logs/verbose-after.log.gz`). The Rust counterpart checks help and dry-run behavior and has no live retry loop.
