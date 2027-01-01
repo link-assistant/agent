@@ -46,6 +46,36 @@ async function parseRunOptions(
 }
 
 describe('cli_options', () => {
+  test('conversation summary is marked experimental in help only', async () => {
+    const help = await buildRunOptions(yargs([])).wrap(null).getHelp();
+    expect(help).toMatch(/--conversation-summary\s+Experimental\./);
+    expect(help).not.toMatch(/--[\w-]*experimental/i);
+  });
+
+  test('all 16 explicit combinations of file history, compaction, checkpoints and overview are independent', async () => {
+    const switches = [
+      'conversation-history-as-a-file-link',
+      'auto-compaction',
+      'save-compaction-checkpoints',
+      'conversation-summary',
+    ];
+    for (let mask = 0; mask < 16; mask++) {
+      const flags = switches.map((_, i) => Boolean(mask & (1 << i)));
+      const args = switches.map((name, i) =>
+        flags[i] ? '--' + name : '--no-' + name
+      );
+      const argv = await parseRunOptions(args);
+      expect(switches.map((name) => argv[name])).toEqual(flags);
+    }
+    const defaults = await parseRunOptions([]);
+    expect(switches.map((name) => defaults[name])).toEqual([
+      false,
+      undefined,
+      false,
+      false,
+    ]);
+  });
+
   test('model_option_default', async () => {
     const argv = await parseRunOptions([]);
     expect(argv.model).toBe('kilo/nemotron-3.5-super-vl-free');

@@ -195,3 +195,45 @@ test('file history includes pre-opt-in messages on resume and isolates forks', a
     expect(await readFile(file(id), 'utf8')).toBe(previous);
   });
 }, 50000);
+
+test('saved checkpoints rebuild across resume and fork using each branch’s own message IDs', async () => {
+  await withGateway('session-gateway', true, async ({ directory, run }) => {
+    const args = [
+      '--conversation-history-as-a-file-link',
+      '--auto-compaction',
+      '--save-compaction-checkpoints',
+      '--compaction-models',
+      '(same)',
+      '--conversation-history-max-messages',
+      '1',
+    ];
+    const index = async (id: string) =>
+      (
+        await readFile(
+          join(
+            directory,
+            'link-assistant-agent',
+            'history',
+            id + '.checkpoints.jsonl'
+          ),
+          'utf8'
+        )
+      )
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+    const [id] = await run(['Earlier', 'Next'], args);
+    const initial = await index(id);
+    expect(initial).toHaveLength(1);
+    await run(['Continue'], [...args, '--resume', id, '--no-fork']);
+    const resumed = await index(id);
+    expect(resumed).toHaveLength(2);
+    expect(resumed[0]).toEqual(initial[0]);
+    const [fork] = await run(['Branch'], [...args, '--resume', id]);
+    const copy = await index(fork);
+    expect(copy).toHaveLength(3);
+    expect(copy[0].summary).toEqual(initial[0].summary);
+    expect(copy[0].messageID).not.toEqual(initial[0].messageID);
+    expect(await index(id)).toEqual(resumed);
+  });
+}, 50000);
