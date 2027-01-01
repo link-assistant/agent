@@ -712,6 +712,14 @@ async function main() {
         builder: buildRunOptions,
         handler: async (argv) => {
           config.history = historyOptions(argv);
+          config.disableAutocompact =
+            argv['auto-compaction'] === undefined
+              ? config.disableAutocompact || !!config.history
+              : !argv['auto-compaction'];
+          config.saveCompactionCheckpoints =
+            argv['save-compaction-checkpoints'];
+          config.experimentalConversationSummary =
+            argv['experimental-conversation-summary'];
           argv.structuredOutput = await readOutputSchema(
             argv['json-schema'],
             argv['lino-schema']

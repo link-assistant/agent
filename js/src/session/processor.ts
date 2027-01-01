@@ -797,7 +797,7 @@ export namespace SessionProcessor {
             if (error?.name === 'ContextOverflowError') {
               SessionRetry.clearRetryState(input.sessionID);
               if (
-                (config.history || config.disableAutocompact) &&
+                config.disableAutocompact &&
                 !input.assistantMessage.summary
               ) {
                 input.assistantMessage.error = error;

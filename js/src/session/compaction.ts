@@ -17,6 +17,8 @@ import { Log } from '../util/log';
 import { ProviderTransform } from '../provider/transform';
 import { SessionProcessor } from './processor';
 import { fn } from '../util/fn';
+import { NamedError } from '../util/error';
+import { summaryText, updateOverview } from './checkpoints';
 
 export namespace SessionCompaction {
   const log = Log.create({ service: 'session.compaction' });
@@ -280,6 +282,7 @@ export namespace SessionCompaction {
     };
     abort: AbortSignal;
     completion?: CompletionOverrides;
+    previous?: string;
   }) {
     log.info(() => ({
       message: 'compaction process starting',
@@ -341,8 +344,13 @@ export namespace SessionCompaction {
       abort: input.abort,
     });
     // Pre-convert messages to ModelMessage format (async in AI SDK 6.0+)
+    const parent = input.messages.find((m) => m.info.id === input.parentID);
+    const replay = parent?.parts.some(
+      (p) => p.type === 'compaction' && p.replayLastUser
+    );
     const modelMessages = await MessageV2.toModelMessage(
-      input.messages.filter((m) => {
+      input.messages.filter((m, i) => {
+        if (replay && i === input.messages.length - 2) return false;
         if (m.info.role !== 'assistant' || m.info.error === undefined) {
           return true;
         }
@@ -446,46 +454,82 @@ export namespace SessionCompaction {
       });
       return 'stop';
     }
-    if (result === 'continue') {
-      const continueMsg = await Session.updateMessage({
-        id: Identifier.occurrence(
-          'message',
-          input.sessionID,
-          'user',
-          'continue'
-        ),
-        role: 'user',
-        sessionID: input.sessionID,
-        time: {
-          created: Date.now(),
-        },
-        agent: 'build',
-        model: input.model,
-      });
-      await Session.updatePart({
-        id: Identifier.address('part', continueMsg.id, 'text', 'continue'),
-        messageID: continueMsg.id,
-        sessionID: input.sessionID,
-        type: 'text',
-        synthetic: true,
-        text: 'Continue if you have next steps',
-        time: {
-          start: Date.now(),
-          end: Date.now(),
-        },
-      });
+    if (result !== 'continue' || processor.message.error || input.abort.aborted)
+      return 'stop';
+    if (
+      config.saveCompactionCheckpoints ||
+      config.experimentalConversationSummary
+    ) {
+      const summary = summaryText(await MessageV2.parts(msg.id));
+      if (!summary || processor.message.finish !== 'stop') {
+        processor.message.error = new NamedError.Unknown({
+          message: 'Compaction did not produce a complete checkpoint summary',
+        }).toObject();
+        await Session.updateMessage(processor.message);
+        Bus.publish(Session.Event.Error, {
+          sessionID: input.sessionID,
+          error: processor.message.error,
+        });
+        return 'stop';
+      }
+      if (config.saveCompactionCheckpoints) {
+        processor.message.checkpoint = true;
+        await Session.updateMessage(processor.message);
+      }
+      if (config.experimentalConversationSummary) {
+        processor.message.conversationSummary = await updateOverview({
+          model,
+          sessionID: input.sessionID,
+          completion: input.completion,
+          abort: input.abort,
+          previous: input.previous,
+          checkpoint: summary,
+        });
+        if (processor.message.conversationSummary)
+          await Session.updateMessage(processor.message);
+      }
     }
-    if (processor.message.error) return 'stop';
+    if (input.abort.aborted) return 'stop';
+    // The summarizer can differ from the user's model. Resume with the
+    // original provider, system prompt, tools, cascade and output settings.
+    if (replay) return 'continue';
+    const continueMsg = await Session.updateMessage({
+      id: Identifier.occurrence('message', input.sessionID, 'user', 'continue'),
+      role: 'user',
+      sessionID: input.sessionID,
+      time: {
+        created: Date.now(),
+      },
+      ...(parent?.info.role === 'user'
+        ? requestSettings(parent.info)
+        : { agent: 'build', model: input.model }),
+    });
+    await Session.updatePart({
+      id: Identifier.address('part', continueMsg.id, 'text', 'continue'),
+      messageID: continueMsg.id,
+      sessionID: input.sessionID,
+      type: 'text',
+      synthetic: true,
+      text: 'Continue if you have next steps',
+      time: {
+        start: Date.now(),
+        end: Date.now(),
+      },
+    });
     return 'continue';
+  }
+
+  function requestSettings(user: MessageV2.User) {
+    const { id, sessionID, role, time, summary, ...settings } = user;
+    return settings;
   }
 
   export const create = fn(
     z.object({
       sessionID: Identifier.schema('session'),
-      model: z.object({
-        providerID: z.string(),
-        modelID: z.string(),
-      }),
+      model: MessageV2.User.shape.model,
+      user: MessageV2.User.optional(),
+      replayLastUser: z.boolean().optional(),
     }),
     async (input) => {
       const msg = await Session.updateMessage({
@@ -496,9 +540,10 @@ export namespace SessionCompaction {
           'compaction'
         ),
         role: 'user',
-        model: input.model,
+        ...(input.user
+          ? requestSettings(input.user)
+          : { agent: 'build', model: input.model }),
         sessionID: input.sessionID,
-        agent: 'build',
         time: {
           created: Date.now(),
         },
@@ -508,6 +553,7 @@ export namespace SessionCompaction {
         messageID: msg.id,
         sessionID: msg.sessionID,
         type: 'compaction',
+        replayLastUser: input.replayLastUser || undefined,
       });
     }
   );

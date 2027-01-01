@@ -241,7 +241,24 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
         type: 'boolean',
         default: false,
         description:
-          'Link a private full history file in the system prompt and roll context without compaction.',
+          'Link a private full history file in the system prompt and roll context. Add --auto-compaction to summarize before rolling.',
+      })
+      .option('auto-compaction', {
+        type: 'boolean',
+        description:
+          'Automatically compact context on overflow or before rolling. Defaults to off with file-linked history, on otherwise.',
+      })
+      .option('save-compaction-checkpoints', {
+        type: 'boolean',
+        default: false,
+        description:
+          'Mark successful compactions in the conversation and link a private checkpoint index for selective recall.',
+      })
+      .option('experimental-conversation-summary', {
+        type: 'boolean',
+        default: false,
+        description:
+          'Update a running conversation summary after each successful compaction using one extra model call.',
       })
       .option('conversation-history-mode', {
         type: 'string',
