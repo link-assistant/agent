@@ -1,5 +1,11 @@
 # @link-assistant/agent
 
+## 0.34.1
+
+### Patch Changes
+
+- 80b1df2: Handle delayed npm publication and staged version conflicts, verify release metadata, and refresh glob, hono, ignore and minimatch.
+
 ## 0.34.0
 
 ### Minor Changes
