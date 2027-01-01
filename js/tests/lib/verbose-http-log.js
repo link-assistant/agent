@@ -33,7 +33,7 @@ const BODY_MARKERS = [
 const METHOD_MARKERS = ['"method": "POST"', '"method":"POST"'];
 
 const API_KEY_PATTERN =
-  /["']?(?:x-api-key|authorization|api-key)["']?\s*:\s*["'][a-zA-Z0-9_-]{20,}["']/i;
+  /["']?(?:x-api-key|authorization|api-key)["']?\s*:\s*["'](?:Bearer\s+)?[a-zA-Z0-9_-]{20,}["']/i;
 
 function includesAny(log, markers) {
   return markers.some((marker) => log.includes(marker));
@@ -66,22 +66,28 @@ export function hasUnmaskedApiKey(log) {
 /**
  * Evaluate the verbose logging contract over a captured log.
  * @param {string} log - Combined stdout and stderr of the agent run
+ * @param {object[]} [exchange] - Matched POST request, response and body records
  * @returns {{checks: Record<string, boolean>, failures: string[], status: number|null}}
  */
-export function inspectVerboseHttpLog(log) {
-  const text = String(log ?? '');
+export function inspectVerboseHttpLog(log, exchange) {
+  const full = String(log ?? '');
+  const text = exchange ? JSON.stringify(exchange) : full;
 
   const checks = {
     'HTTP request logged': includesAny(text, REQUEST_MARKERS),
     'HTTP response logged': includesAny(text, RESPONSE_MARKERS),
-    'verbose diagnostic breadcrumb': includesAny(text, VERBOSE_MARKERS),
-    'request URL logged': text.includes('https://'),
+    'verbose diagnostic breadcrumb': includesAny(full, VERBOSE_MARKERS),
+    'request URL logged': exchange
+      ? /^(?:https:\/\/|http:\/\/127\.0\.0\.1:)/.test(exchange[0].url)
+      : text.includes('https://'),
     'request method logged': includesAny(text, METHOD_MARKERS),
     'response status logged': readLoggedStatus(text) !== null,
     'response body or stream logged': includesAny(text, BODY_MARKERS),
     'headers logged': text.includes('"headers"'),
-    'sensitive headers masked': !hasUnmaskedApiKey(text),
-    'request body preview logged': text.includes('"bodyPreview"'),
+    'sensitive headers masked': !hasUnmaskedApiKey(full),
+    'request body preview logged': exchange
+      ? typeof exchange[0].bodyPreview === 'string'
+      : text.includes('"bodyPreview"'),
     'request duration logged': text.includes('"durationMs"'),
   };
 
