@@ -21,8 +21,7 @@ import { syncReleaseCheckout } from './release-safety.mjs';
 import { readCrateInfo } from './rust-package-info.mjs';
 import { getRustRoot, parseRustRootConfig } from './rust-paths.mjs';
 
-// crates.io index propagation is slower than npm's, so verification starts
-// later and is given more attempts.
+// Keep the crates.io polling schedule independent of npm propagation.
 const VERIFY_OPTIONS = {
   attempts: 8,
   initialDelay: 10000,

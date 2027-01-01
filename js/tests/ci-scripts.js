@@ -203,15 +203,15 @@ describe('npm-registry', () => {
     const fetchFn = async () => ({
       ok: true,
       status: 200,
-      json: async () => ({ versions: { '1.0.0': {} } }),
+      json: async () => ({ name: 'pkg', version: '1.0.0' }),
     });
 
     expect(await isPackageVersionPublished('pkg', '1.0.0', { fetchFn })).toBe(
       true
     );
-    expect(await isPackageVersionPublished('pkg', '1.0.1', { fetchFn })).toBe(
-      false
-    );
+    await expect(
+      isPackageVersionPublished('pkg', '1.0.1', { fetchFn })
+    ).rejects.toThrow('Invalid npm version');
   });
 
   test('treats a 404 as not published', async () => {
@@ -276,7 +276,10 @@ describe('waitForVersionOnRegistry', () => {
         : {
             ok: true,
             status: 200,
-            json: async () => ({ versions: { '0.26.6': {} } }),
+            json: async () => ({
+              name: '@link-assistant/agent',
+              version: '0.26.6',
+            }),
           };
     };
 
@@ -381,7 +384,7 @@ describe('publishWithRetry', () => {
         }
         return { success: true, output: '' };
       },
-      verify: async () => true,
+      verify: async () => publishes === 2,
       maxRetries: 3,
       sleepFn: noSleep,
       log: noLog,
@@ -602,7 +605,7 @@ describe('JS release summary', () => {
         publishOutcome: 'failure',
         version: '0.26.6',
       })
-    ).toContain('Published to npm; post-publish steps incomplete');
+    ).toContain('npm publication unverified');
     expect(
       jsReleaseSummary({ published: true, createOutcome: 'failure' })
     ).toContain('Published to npm; post-publish steps incomplete');

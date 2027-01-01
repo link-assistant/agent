@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 export function jsReleaseSummary({
   published = false,
   publishCommandSucceeded = false,
+  verificationFailed = false,
   recovered = false,
   alreadyComplete = false,
   recoverOutcome = 'skipped',
@@ -16,7 +17,6 @@ export function jsReleaseSummary({
   formatOutcome = 'skipped',
   version = '',
 } = {}) {
-  const npmAccepted = published || publishCommandSucceeded;
   const postStepFailed = [
     recoverOutcome,
     createOutcome,
@@ -26,7 +26,10 @@ export function jsReleaseSummary({
 
   if (alreadyComplete && publishOutcome === 'skipped') {
     status = 'Already published to npm; GitHub release complete';
-  } else if (!npmAccepted) {
+  } else if (!published && (publishCommandSucceeded || verificationFailed)) {
+    status =
+      'npm publication unverified. Check the exact version before retrying.';
+  } else if (!published) {
     status = 'Not published to npm';
   } else if (postStepFailed || publishOutcome === 'failure') {
     status = 'Published to npm; post-publish steps incomplete';
@@ -45,6 +48,7 @@ if (
 ) {
   const summary = jsReleaseSummary({
     published: process.env.RELEASE_PUBLISHED === 'true',
+    verificationFailed: process.env.VERIFICATION_FAILED === 'true',
     publishCommandSucceeded: process.env.PUBLISH_COMMAND_SUCCEEDED === 'true',
     recovered: process.env.RELEASE_RECOVERED === 'true',
     alreadyComplete: process.env.RELEASE_ALREADY_COMPLETE === 'true',
