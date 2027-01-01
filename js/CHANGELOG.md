@@ -1,5 +1,11 @@
 # @link-assistant/agent
 
+## 0.34.0
+
+### Minor Changes
+
+- a188be4: Combine file-linked history with optional auto-compaction, save searchable compaction checkpoints, and opt into an experimental conversation-wide summary refreshed at each checkpoint.
+
 ## 0.33.0
 
 ### Minor Changes
