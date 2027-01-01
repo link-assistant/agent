@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, rename, rm } from 'node:fs/promises';
+import { mkdir, open, readdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { encodeLine } from 'lino-objects-codec';
@@ -16,11 +16,11 @@ type Message = MessageV2.WithParts;
 
 function toolOutput(part: MessageV2.ToolPart) {
   const { state } = part;
-  if (state.status === 'error') return state.error;
-  if (state.status !== 'completed') return;
+  if (state.status !== 'completed' && state.status !== 'error') return;
+  const output = state.status === 'error' ? state.error : state.output;
   return state.attachments?.length
-    ? JSON.stringify({ output: state.output, attachments: state.attachments })
-    : state.output;
+    ? JSON.stringify({ output, attachments: state.attachments })
+    : output;
 }
 
 function* codexItems({ info, parts }: Message) {
@@ -149,10 +149,30 @@ export function* historyRecords(
     const { info, parts } = record;
     if (base === 'opencode') {
       // OpenCode's WithParts is also Agent's lossless storage representation.
-      if (!unified && info.role === 'user') {
-        const { compactionModel, completion, structuredOutput, ...user } = info;
+      if (unified) yield record;
+      else if (info.role === 'user') {
+        const {
+          compactionModel,
+          completion,
+          temperature,
+          structuredOutput,
+          appendSystem,
+          ...user
+        } = info;
+        if (appendSystem)
+          user.system = [info.system, appendSystem].filter(Boolean).join('\n');
         yield { info: user, parts };
-      } else yield record;
+      } else {
+        const { structuredOutput, ...assistant } = info;
+        yield {
+          info: {
+            ...assistant,
+            agent: info.mode,
+            structured: structuredOutput,
+          },
+          parts,
+        };
+      }
       continue;
     }
     const timestamp = new Date(info.time.created).toISOString();
@@ -223,5 +243,18 @@ export async function writeHistory(
   } catch (error) {
     await rm(temp, { force: true });
     throw error;
+  }
+}
+
+// Remove every projection of this session, even when the deleting invocation
+// did not enable file history. Never follow paths from the transcript.
+export async function removeHistory(directory: string, sessionID: string) {
+  const names = await readdir(directory).catch((error) => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+  for (const name of names) {
+    if (name.startsWith(sessionID + '.') && /\.(?:jsonl?|lino)$/.test(name))
+      await rm(path.join(directory, name), { force: true });
   }
 }

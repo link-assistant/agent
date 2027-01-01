@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -11,6 +11,7 @@ async function withGateway(
   sendSessionId: boolean | undefined,
   verify: (gateway: {
     requests: Headers[];
+    directory: string;
     run: (messages: string[], args?: string[]) => Promise<string[]>;
   }) => Promise<void>
 ) {
@@ -113,7 +114,7 @@ async function withGateway(
   }
 
   try {
-    await verify({ requests, run });
+    await verify({ requests, run, directory });
   } finally {
     await server.stop(true);
     await rm(directory, { recursive: true, force: true });
@@ -168,3 +169,29 @@ test('hosted OpenCode provider still receives its original session and request h
     expect(requests[0].get('x-opencode-session-id')).toBeNull();
   });
 }, 20_000);
+
+test('file history includes pre-opt-in messages on resume and isolates forks', async () => {
+  await withGateway('session-gateway', true, async ({ directory, run }) => {
+    const file = (id: string) =>
+      join(
+        directory,
+        'link-assistant-agent',
+        'history',
+        id + '.unified-opencode.jsonl'
+      );
+    const [id] = await run(['Earlier']);
+    expect(await Bun.file(file(id)).exists()).toBe(false);
+    const args = ['--conversation-history-as-a-file-link', '--resume', id];
+    await run(['Continue'], [...args, '--no-fork']);
+    const previous = await readFile(file(id), 'utf8');
+    expect(previous.trim().split('\n')).toHaveLength(4);
+    expect(previous).toContain('Earlier');
+    const [fork] = await run(['Branch'], args);
+    const copy = await readFile(file(fork), 'utf8');
+    expect(copy.trim().split('\n')).toHaveLength(6);
+    expect(copy).toContain('Earlier');
+    expect(copy).toContain('Continue');
+    expect(copy).toContain('Branch');
+    expect(await readFile(file(id), 'utf8')).toBe(previous);
+  });
+}, 50000);

@@ -3,7 +3,11 @@ import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { decodeLine } from 'lino-objects-codec';
-import { historyRecords, writeHistory } from '../src/session/history-file';
+import {
+  historyRecords,
+  removeHistory,
+  writeHistory,
+} from '../src/session/history-file';
 import {
   historyOptions,
   historyWindow,
@@ -26,7 +30,11 @@ function message(id: string, text: string, role = 'user') {
       sessionID,
       role,
       time: { created: 100 },
-      ...(role === 'assistant' && { providerID: 'mock', modelID: 'model' }),
+      ...(role === 'assistant' && {
+        providerID: 'mock',
+        modelID: 'model',
+        mode: 'build',
+      }),
     },
     parts: [{ type: 'text', text }],
   } as MessageV2.WithParts;
@@ -133,7 +141,8 @@ test('history maps reasoning and paired tool calls to Codex and Pi and preserves
         .map((r) => r.agent)
         .filter(Boolean)
     ).toEqual(transcript);
-  for (const standard of ['opencode', 'unified', 'unified-opencode'] as const)
+  expect(records('opencode')[1].info.agent).toBe('build');
+  for (const standard of ['unified', 'unified-opencode'] as const)
     expect(records(standard)).toEqual(transcript);
 });
 
@@ -171,6 +180,14 @@ test('private snapshots replace previous records, round trip every encoding and 
       writeHistory(dir, 'ses/../../bad', dir, [], options)
     ).rejects.toThrow('Invalid');
     expect(await readdir(dir)).toHaveLength(3);
+    const large = [message('long', '雪'.repeat(66000)), ...transcript];
+    const other = await writeHistory(dir, 'ses_test2', dir, large, {
+      ...options,
+      format: 'json',
+    });
+    await removeHistory(dir, sessionID);
+    expect(await readdir(dir)).toHaveLength(1);
+    expect(JSON.parse(await readFile(other, 'utf8'))).toEqual(large);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
