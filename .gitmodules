@@ -10,3 +10,6 @@
 [submodule "reference-qwen3-coder"]
 	path = reference-qwen3-coder
 	url = https://github.com/QwenLM/Qwen3-Coder.git
+	# QwenLM/Qwen3-Coder#611 has nested gitlinks without URLs.
+	# Keep the pin available via an explicit non-recursive checkout.
+	update = none

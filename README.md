@@ -247,10 +247,11 @@ This repository includes official reference implementations as git submodules to
 - **reference-gemini-cli** - [Google Gemini CLI](https://github.com/google-gemini/gemini-cli) - Official AI agent bringing Gemini directly to the terminal
 - **reference-qwen3-coder** - [Qwen3-Coder](https://github.com/QwenLM/Qwen3-Coder) - Official Qwen3 code model from Alibaba Cloud
 
-To initialize all submodules:
+To initialize all references, run both commands. The second checks out the pinned Qwen source without following its [unconfigured nested submodules](https://github.com/QwenLM/Qwen3-Coder/issues/611). Fresh recursive clones skip Qwen by default so automated dependency checks can complete.
 
 ```bash
 git submodule update --init --recursive
+git submodule update --init --checkout -- reference-qwen3-coder
 ```
 
 These reference implementations provide valuable insights into different approaches for building AI agents and can serve as learning resources for developers working with this codebase.
