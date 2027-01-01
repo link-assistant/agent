@@ -1,0 +1,2 @@
+::error file=/tmp/tmp.EiUsbhUr6E::job 'lint' is not in pipeline-status.needs; its failure cannot fail the run
+::error file=/tmp/tmp.EiUsbhUr6E::job 'test' is not in pipeline-status.needs; its failure cannot fail the run

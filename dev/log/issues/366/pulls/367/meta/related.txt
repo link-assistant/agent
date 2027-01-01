@@ -1,0 +1,10 @@
+link-assistant/agent:scripts/npm-registry.mjs: export async function isPackageVersionPublished(
+link-assistant/hive-mind:dev/log/issues/2175/pulls/2176/template-scripts/npm-registry.mjs: export async function isPackageVersionPublished(
+link-assistant/hive-mind:dev/log/issues/2198/pulls/2199/template-scripts/npm-registry.mjs: export async function isPackageVersionPublished(
+link-assistant/hive-mind:dev/log/issues/2286/pulls/2287/research/template/scripts/npm-registry.mjs: export async function isPackageVersionPublished(
+link-assistant/hive-runners:scripts/npm-registry.mjs: export async function isPackageVersionPublished(
+link-assistant/agent:dev/log/issues/340/pulls/341/templates/js/files/scripts/npm-registry.mjs: export async function isPackageVersionPublished(
+link-assistant/formal-ai:dev/log/issues/1017/pulls/1018/references/templates/js-template/scripts/npm-registry.mjs: export async function isPackageVersionPublished(
+link-assistant/formal-ai:dev/log/issues/1076/pulls/1077/references/templates/js-template/scripts/npm-registry.mjs: export async function isPackageVersionPublished(
+link-assistant/formal-ai:dev/log/issues/1079/pulls/1080/references/templates/js-template/scripts/npm-registry.mjs: export async function isPackageVersionPublished(
+link-assistant/formal-ai:dev/log/issues/980/pulls/981/templates/js-ai-driven-development-pipeline-template/scripts/npm-registry.mjs: export async function isPackageVersionPublished(

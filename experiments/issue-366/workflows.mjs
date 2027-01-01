@@ -24,9 +24,14 @@ for (const project of ['agent', 'js', 'rust', 'python']) {
         !workflow.jobs[job].uses && !workflow.jobs[job]['timeout-minutes']
     );
     console.log(
-      [project, file, Object.keys(workflow.on), jobs, missing, unbounded].join(
-        '\t'
-      )
+      [
+        project,
+        file,
+        Object.keys(workflow.on),
+        jobs,
+        missing.join(',') || '-',
+        unbounded.join(',') || '-',
+      ].join('\t')
     );
     if (project === 'agent' && (missing.length || unbounded.length))
       process.exitCode = 1;

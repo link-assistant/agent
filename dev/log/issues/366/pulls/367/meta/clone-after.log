@@ -1,0 +1,6 @@
+Cloning into '/tmp/tmp.BsnmwbN53S/consumer'...
+Submodule 'reference-qwen3-coder' (file:///tmp/tmp.BsnmwbN53S/qwen) registered for path 'reference-qwen3-coder'
+Skipping submodule 'reference-qwen3-coder'
+Cloning into '/tmp/tmp.BsnmwbN53S/consumer/reference-qwen3-coder'...
+Submodule path 'reference-qwen3-coder': checked out 'f14242d0f37596c7cc93230fb3379279f9ea943d'
+Recursive clone and explicit pinned checkout succeeded.

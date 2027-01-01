@@ -1,0 +1,202 @@
+bun test v1.5.0 (9749a871a)
+
+tests/ci-audit-366.js:
+(pass) replays run 53120952224 through the recorded npm publication time [0.60ms]
+(pass) automatic and instant publish budgets contain the full verification window [0.40ms]
+(pass) a staged npm conflict verifies without another write [0.15ms]
+(pass) a lost response tolerates propagation without another upload [0.06ms]
+(pass) a registry outage cannot be reported as a missing version [0.12ms]
+(pass) the registry probe checks the exact version and omits the private registry URL [0.47ms]
+(pass) both lockfiles resolve the same direct glob, ignore and minimatch versions [1.06ms]
+(pass) a zero-package status does not turn authentication failure into a conflict [0.05ms]
+(pass) a failed pre-retry registry read forbids another upload [0.05ms]
+(pass) summaries cannot infer release completion from skipped or cancelled formatting [0.02ms]
+(pass) CodeQL requires the same upload and merge commit on every page [0.23ms]
+(pass) both Rust workflows require affirmative registry verification [0.07ms]
+(pass) release updates must confirm the expected page and badge [0.09ms]
+
+tests/github-release.js:
+(pass) GitHub release failures (#340) > release notes match exact versions in JS and Rust headings [0.10ms]
+(pass) GitHub release failures (#340) > heading comparisons treat metacharacters literally and stop at the next section [0.03ms]
+(pass) GitHub release failures (#340) > successful creation does not need a lookup [0.11ms]
+(pass) GitHub release failures (#340) > reruns can confirm an existing public release with the exact tag [0.03ms]
+(pass) GitHub release failures (#340) > validation errors are fatal unless the exact public release exists [0.08ms]
+(pass) GitHub release failures (#340) > creation, recovery and formatting reject invalid public release metadata [0.13ms]
+(pass) GitHub release failures (#340) > lookup distinguishes an explicit missing release but propagates other errors [0.09ms]
+
+tests/ci-scripts.js:
+(pass) strict command errors retain auth and already-published diagnostics [0.05ms]
+(pass) rust-package-info > reads name and version from the [package] section only [0.11ms]
+(pass) rust-package-info > does not leak names from [lib]/[[bin]]/[[test]] sections [0.01ms]
+(pass) rust-package-info > ignores keys defined before any section header
+(pass) rust-package-info > bumps only the [package] version [0.07ms]
+(pass) rust-package-info > refuses to rewrite a Cargo.toml without a package version [0.03ms]
+(pass) rust-package-info > throws when the package name or version is missing [0.03ms]
+(pass) package-info > parses name and version [0.03ms]
+(pass) package-info > reports the file path on invalid JSON [0.04ms]
+(pass) package-info > formats a package@version specifier
+(pass) npm-registry > percent-encodes the slash in scoped package names
+(pass) npm-registry > strips trailing slashes from the registry URL
+(pass) npm-registry > builds the metadata URL
+(pass) npm-registry > returns true only when the exact version exists [0.06ms]
+(pass) npm-registry > treats a 404 as not published [0.02ms]
+(pass) publish failure classification > recognises already-published conflicts [0.02ms]
+(pass) publish failure classification > marks auth/registry errors as non-retryable
+(pass) waitForVersionOnRegistry > allows at least five minutes of npm propagation [0.13ms]
+(pass) waitForVersionOnRegistry > waits through a registry 404 for 20 seconds, then succeeds [0.07ms]
+(pass) waitForVersionOnRegistry > polls until the version appears [0.03ms]
+(pass) waitForVersionOnRegistry > gives up after the configured number of attempts [0.03ms]
+(pass) publishWithRetry > does not republish when verification lags behind a successful publish [0.04ms]
+(pass) publishWithRetry > treats an already-published conflict as a cue to verify, not to fail [0.05ms]
+(pass) publishWithRetry > retries a genuine publish failure and succeeds [0.05ms]
+(pass) publishWithRetry > fails fast on a non-retryable error [0.05ms]
+(pass) publishWithRetry > reports a terminal verification failure without republishing [0.10ms]
+(pass) JS release recovery > tags the exact version commit during late recovery [0.06ms]
+(pass) JS release recovery > dry run: an npm version without a GitHub release completes the post-steps [0.09ms]
+(pass) JS release recovery > records npm publication when the GitHub release lookup fails [0.04ms]
+(pass) JS release recovery > resumes formatting when release creation succeeded earlier [0.05ms]
+(pass) JS release recovery > does not republish a completed release [0.03ms]
+(pass) JS release recovery > formats a release with misleading badge text [0.03ms]
+(pass) JS release recovery > leaves a version missing from npm for the publish step [0.02ms]
+(pass) JS release workflow wiring > resumes existing versions and writes a summary with LF and CRLF [0.19ms]
+(pass) JS release summary > distinguishes npm acceptance with failed post-steps from no publish [0.02ms]
+(pass) JS release summary > reports recovered releases as complete [0.01ms]
+(pass) cargo publish classification > a zero exit code is success even when the log mentions errors [0.03ms]
+(pass) cargo publish classification > an already-uploaded conflict is not a failure to retry [0.01ms]
+(pass) cargo publish classification > marks auth failures as non-retryable [0.17ms]
+(pass) cargo publish classification > never retries an ambiguous registry failure [0.02ms]
+(pass) crates-registry > builds the version metadata URL [0.02ms]
+(pass) crates-registry > returns true only for an exact version match [0.10ms]
+(pass) crates-registry > treats a 404 as not published [0.02ms]
+(pass) crates-registry > surfaces other registry errors instead of reporting "not published" [0.03ms]
+(pass) changeset version result > lists changesets without README.md and config.json [0.93ms]
+(pass) changeset version result > a changeset left behind fails the version step [0.60ms]
+(pass) changeset version result > a fully consumed changeset directory passes [0.49ms]
+(pass) release rerun detection > a first instant release attempt is never an earlier release [0.02ms]
+(pass) release rerun detection > a rerun of an instant release may resume an earlier bump
+(pass) release rerun detection > consumed changesets mean an earlier attempt released
+(pass) Rust release state (#337) > nothing to do once tag, crate and GitHub release all exist [0.02ms]
+(pass) Rust release state (#337) > fragments always release a new version [0.03ms]
+(pass) Rust release state (#337) > a tagged and released but unpublished crate is still published [0.02ms]
+(pass) Rust release state (#337) > a bare tag goes through publish before the GitHub release
+(pass) Rust release state (#337) > a missing tag completes the current version without a bump
+crates.io lookup failed (attempt 1/3): crates.io responded with 503
+(pass) Rust release state (#337) > a transient crates.io error is retried [0.17ms]
+crates.io lookup failed (attempt 1/3): fetch failed
+crates.io lookup failed (attempt 2/3): fetch failed
+crates.io lookup failed (attempt 3/3): fetch failed
+(pass) Rust release state (#337) > an unreachable crates.io is an error, not "not published" [0.04ms]
+(pass) pushWithRebaseRetry (#337) > rebases and pushes again when main moved [0.13ms]
+(pass) pushWithRebaseRetry (#337) > gives up after the last attempt [0.04ms]
+
+tests/crates-auth.js:
+(pass) preflight exchanges OIDC without a repository switch and revokes after the archive-free probe [0.77ms]
+(pass) missing credentials and rejected exchange use the preferred fallback with no false errors [0.25ms]
+(pass) rejected OIDC probe falls back once to CARGO_TOKEN and fails clearly when both are denied [0.15ms]
+(pass) missing fallback fails closed and never echoes the remote failure [0.06ms]
+(pass) ambiguous exchange and probe failures do not switch credentials [0.22ms]
+(pass) Cargo receives only the selected credential, and logs contain no credentials or false annotations [0.31ms]
+(pass) a definite Cargo authentication failure permits only one secret fallback [0.29ms]
+(pass) no second publish for ambiguous upload, validation, index lag, or version conflict [0.26ms]
+(pass) truncated Cargo output cannot trigger authentication fallback [0.05ms]
+
+tests/workflow-policy.js:
+(pass) workflow token permissions > every workflow declares a top-level permissions block [0.17ms]
+(pass) workflow token permissions > the default is read-only repository contents [0.08ms]
+(pass) CI timeout policy > only npm publication jobs may exceed the 30 minute backstop [0.66ms]
+(pass) CI timeout policy > every workflow defines at least one job [0.07ms]
+(pass) cancellation propagation > job conditions use !cancelled() instead of always() [0.37ms]
+(pass) cancellation propagation > the status aggregation job only reports the result [0.21ms]
+(pass) workflow_dispatch input handling > run scripts never interpolate workflow inputs directly [0.30ms]
+(pass) per-test timeouts > the bun unit test script sets a global test timeout [0.07ms]
+(pass) merge result validation > the lint job of each pipeline simulates a fresh merge [0.07ms]
+(pass) pipeline status gate > every workflow has a pipeline-status gate that needs every other job [0.33ms]
+(pass) pipeline status gate > every job has a cancel-in-progress value the gate can evaluate [0.94ms]
+(pass) pipeline status gate > the needs parser reads every form [0.02ms]
+(pass) release gating > js.yml:release requires lint and test to succeed [0.06ms]
+(pass) release gating > js.yml:instant-release requires lint and test to succeed [0.03ms]
+(pass) release gating > rust.yml:auto-release requires lint and test to succeed [0.03ms]
+(pass) release gating > rust.yml:manual-release requires lint and test to succeed [0.02ms]
+(pass) release tooling > both Rust publishers install the locked JS helpers before GitHub release creation [0.06ms]
+(pass) release tooling > the release job installs bun before running changeset version [0.03ms]
+(pass) secrets detection > the js pipeline scans the repository for committed secrets [0.02ms]
+(pass) checkout hygiene > every workflow silences the git default-branch hint [0.02ms]
+(pass) action pinning > every external action is pinned to a version tag or a commit [0.16ms]
+(pass) concurrency control > every workflow declares a concurrency group [0.87ms]
+(pass) concurrency control > workflows triggered by push to main never cancel main runs [0.20ms]
+(pass) concurrency control > only check groups cancel jobs in progress [0.55ms]
+(pass) queued writer policy (#340) > only non-cancellable writers may use queue: max [0.85ms]
+(pass) queued writer policy (#340) > each publisher explicitly requires credential preflight success [1.13ms]
+(pass) CodeQL scans application code without treating archived upstream snapshots as agent source [0.09ms]
+(pass) Cargo target caches never restore a different runner architecture [1.41ms]
+
+tests/ci-audit-340.js:
+(pass) documentation links and prose cannot replace required section headings [0.04ms]
+(pass) Husky installation failures do not silently pass prepare [0.13ms]
+(pass) dependency compatibility (#340) > unrelated proxy aliases do not prevent CLI configuration [21.05ms]
+(pass) dependency compatibility (#340) > the deprecated DOMException package is replaced by the native constructor [1.47ms]
+(pass) release credential preflight > verifies package-scoped npm exchange without publishing or leaking credentials [0.19ms]
+(pass) release credential preflight > missing, denied, malformed and unavailable npm credentials never pass [0.25ms]
+(pass) release credential preflight > crates probe omits the archive and recognizes only authenticated parsing [0.31ms]
+(pass) external freshness policy > only a push to main reports drift without failing; manual/scheduled/local/PR runs enforce it [0.07ms]
+(pass) repository guards > manual versions in either language fail independently [0.07ms]
+(pass) repository guards > TypeScript/Rust/shell are covered and archived evidence is excluded [0.12ms]
+(pass) repository guards > lint warnings fail and dependency installs are frozen [0.18ms]
+(pass) prepare is available in a standalone package source copy [17.36ms]
+
+tests/ci-audit-359.js:
+(pass) Cargo audit enforces warnings and both experiment binaries have a crate graph [0.47ms]
+(pass) the built-in Secretlint preset needs no deprecated package [0.08ms]
+(pass) both lockfiles exclude obsolete parser peers and affected transitive pins [0.77ms]
+(pass) dependency comparison distinguishes access issues from invalid or transient replies [0.33ms]
+(pass) empty or failed npm responses cannot silently confirm freshness [0.06ms]
+(pass) the last successful ancestor covers failures missed by the last push [0.12ms]
+(pass) full validation, draft and release gates distinguish required jobs from legitimate skips [0.08ms]
+(pass) compressed size gate fails on missing, malformed or oversized package evidence [0.08ms]
+(pass) both full pipelines budget the archive that would be published [0.04ms]
+
+tests/ci-security-359.js:
+(pass) CodeQL regressions in ID generators, the spawn experiment and the badge check [0.53ms]
+(pass) successful CodeQL execution alone cannot pass missing, malformed or non-clean SARIF [1.20ms]
+
+tests/dependency-freshness.js:
+(pass) npm freshness regression > a stale latest tag cannot fail an already-current install [0.16ms]
+example: pinned at 1.0.0; latest 2.0.0 (https://github.com/example/example/issues/50)
+(pass) npm freshness regression > only an open issue permits a pin; a closed issue or pull request fails [0.13ms]
+(pass) npm freshness regression > registry/API errors stay errors rather than being downgraded to drift [0.05ms]
+(pass) npm freshness regression > only identical direct dependencies and pins are inherited from the PR base [0.06ms]
+(pass) cargo freshness regression > main push tolerates external drift; schedules and manual checks enforce it [0.05ms]
+(pass) cargo freshness regression > tool failures and signals fail even on main [0.03ms]
+
+tests/check-pipeline-status.js:
+(pass) check-pipeline-status.sh > passes when every job succeeded or was skipped [28.10ms]
+(pass) check-pipeline-status.sh > fails and names the failing jobs [34.30ms]
+(pass) check-pipeline-status.sh > fails on any other unsuccessful result [32.21ms]
+(pass) check-pipeline-status.sh > fails on a cancelled job on main [47.80ms]
+(pass) check-pipeline-status.sh > fails on a job cancelled on a pull request nobody pushed to [31.65ms]
+(pass) check-pipeline-status.sh > only warns about a job a newer push cancelled [48.11ms]
+(pass) check-pipeline-status.sh > fails on a cancelled job that does not cancel in progress [51.17ms]
+(pass) check-pipeline-status.sh > fails closed when the head of the ref cannot be resolved [36.64ms]
+(pass) check-pipeline-status.sh > looks the head up with git ls-remote [66.31ms]
+(pass) check-pipeline-status.sh > reads the workflow named by GITHUB_WORKFLOW_REF and traces when verbose [50.83ms]
+(pass) check-pipeline-status.sh > fails closed when the workflow file cannot be read [29.55ms]
+(pass) check-pipeline-status.sh > a skipped mandatory suite cannot report success [49.27ms]
+(pass) check-pipeline-status.sh > refuses to run without NEEDS_JSON [0.97ms]
+(pass) job-cancel-policy.mjs > reads job-level and workflow-level cancel-in-progress [0.17ms]
+(pass) job-cancel-policy.mjs > evaluates the github.ref comparisons this repository uses [0.03ms]
+(pass) job-cancel-policy.mjs > every job of js.yml has an evaluable cancel-in-progress [0.41ms]
+(pass) job-cancel-policy.mjs > every job of rust.yml has an evaluable cancel-in-progress [0.22ms]
+
+tests/release-safety.js:
+(pass) release safety (#340) > release commits preserve literal message arguments and propagate failures [13.93ms]
+(pass) release safety (#340) > staged release metadata rejects dependency changes inside an allowed lockfile [62.55ms]
+(pass) release safety (#340) > JavaScript versioning preserves every resolved dependency in both lock formats [0.18ms]
+(pass) release safety (#340) > generated release commits cannot include source files [0.18ms]
+(pass) release safety (#340) > a queued release can accept a version change but cannot accept new dependencies [0.15ms]
+(pass) release safety (#340) > a rule, authentication or network refusal is never retried as a lost race [0.14ms]
+(pass) relevant change detection > docs do not build packages, while sources, dependencies and CI scripts do [0.05ms]
+
+ 169 pass
+ 0 fail
+ 906 expect() calls
+Ran 169 tests across 11 files. [688.00ms]

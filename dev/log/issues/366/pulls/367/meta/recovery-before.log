@@ -1,0 +1,18 @@
+Creating GitHub release for js-v0.33.0...
+{"id":42,"draft":false,"prerelease":false,"tag_name":"js-v0.33.0","name":"[js] 0.33.0","body":"### Minor Changes\n\n- a4c2bc7: Add `--conversation-history-as-a-file-link` to keep a complete local transcript and roll the model context continuously or in resets without compaction. Choose JSON, JSONL or Links Notation and OpenCode, Codex, Pi or unified records.","target_commitish":"e434f9f8a088068a0d2b6d41dca25463a6434a2a"}
+✅ Created GitHub release: js-v0.33.0
+{"id":42,"draft":false,"prerelease":false,"tag_name":"js-v0.33.0","name":"[js] 0.33.0","body":"### Minor Changes\n\n- a4c2bc7: Add `--conversation-history-as-a-file-link` to keep a complete local transcript and roll the model context continuously or in resets without compaction. Choose JSON, JSONL or Links Notation and OpenCode, Codex, Pi or unified records.","target_commitish":"e434f9f8a088068a0d2b6d41dca25463a6434a2a"}
+Formatting release notes for js-v0.33.0...
+{"id":42,"draft":false,"prerelease":false,"tag_name":"js-v0.33.0","name":"[js] 0.33.0","body":"### Minor Changes\n\n- a4c2bc7: Add `--conversation-history-as-a-file-link` to keep a complete local transcript and roll the model context continuously or in resets without compaction. Choose JSON, JSONL or Links Notation and OpenCode, Codex, Pi or unified records.","target_commitish":"e434f9f8a088068a0d2b6d41dca25463a6434a2a"}
+ℹ️ Found Minor Changes section
+ℹ️ Looking up PR for commit a4c2bc7 (from changelog)
+[{"number":364,"title":"Conversation history"}]
+✅ Found PR #364 containing commit
+{"id":42,"draft":false,"prerelease":false,"tag_name":"js-v0.33.0","name":"[js] 0.33.0","body":"### Minor Changes\n\n- a4c2bc7: Add `--conversation-history-as-a-file-link` to keep a complete local transcript and roll the model context continuously or in resets without compaction. Choose JSON, JSONL or Links Notation and OpenCode, Codex, Pi or unified records.","target_commitish":"e434f9f8a088068a0d2b6d41dca25463a6434a2a"}
+✅ Formatted release notes for v0.33.0
+   - Added link to PR #364
+   - Added shields.io npm badge
+   - Cleaned up formatting
+✅ Formatted release notes for js-v0.33.0
+js-v0.33.0: recovered
+Recovery succeeded despite a missing footer.

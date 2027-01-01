@@ -1,0 +1,95 @@
+bun test v1.5.0 (9749a871a)
+
+tests/ci-audit-366.js:
+20 |     },
+21 |     verify: async () => elapsed >= 1215152,
+22 |     sleepFn: async (ms) => { elapsed += ms; },
+23 |   });
+24 |   expect(publishes).toBe(1);
+25 |   expect(result.success).toBe(true);
+                              ^
+error: expect(received).toBe(expected)
+
+Expected: true
+Received: false
+
+      at <anonymous> (/tmp/gh-issue-solver-1798799392360/js/tests/ci-audit-366.js:25:26)
+(fail) replays run 53120952224 through the recorded npm publication time [3.21ms]
+32 |     publish: async () => ({success:true}),
+33 |     verify: async () => false,
+34 |     sleepFn: async (ms) => { elapsed += ms; },
+35 |   });
+36 |   expect(result.success).toBe(false);
+37 |   expect(result.error.message).toContain('unknown');
+                                    ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "unknown"
+Received: "Package not found on npm after publish; verification polling exhausted"
+
+      at <anonymous> (/tmp/gh-issue-solver-1798799392360/js/tests/ci-audit-366.js:37:32)
+(fail) automatic and instant publish budgets contain the full verification window [0.31ms]
+50 |   const result = await publishWithRetry({
+51 |     publish: async () => ({success:false, output:'E409 Cannot publish over previously staged version'}),
+52 |     verify: async () => true,
+53 |     sleepFn: async () => {},
+54 |   });
+55 |   expect(result.success).toBe(true);
+                              ^
+error: expect(received).toBe(expected)
+
+Expected: true
+Received: false
+
+      at <anonymous> (/tmp/gh-issue-solver-1798799392360/js/tests/ci-audit-366.js:55:26)
+(fail) a staged npm conflict verifies without another write [0.19ms]
+61 |   const result = await publishWithRetry({
+62 |     publish: async () => ({success:false, error:new Error('connection reset')}),
+63 |     verify: async () => true,
+64 |     sleepFn: async () => {},
+65 |   });
+66 |   expect(result.success).toBe(true);
+                              ^
+error: expect(received).toBe(expected)
+
+Expected: true
+Received: false
+
+      at <anonymous> (/tmp/gh-issue-solver-1798799392360/js/tests/ci-audit-366.js:66:26)
+(fail) a lost response checks visibility before attempting another upload [0.31ms]
+73 |     verify: async () => { throw new Error('HTTP 503'); },
+74 |     sleepFn: async () => {},
+75 |     verifyOptions: { attempts: 2 },
+76 |   });
+77 |   expect(result.success).toBe(false);
+78 |   expect(result.error.message).toContain('HTTP 503');
+                                    ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "HTTP 503"
+Received: "Package not found on npm after publish; verification polling exhausted"
+
+      at <anonymous> (/tmp/gh-issue-solver-1798799392360/js/tests/ci-audit-366.js:78:32)
+(fail) a registry outage cannot be reported as a missing version [0.12ms]
+83 | test('the registry probe checks the exact version and never prints credentials', async () => {
+84 |   const traces = [];
+85 |   const options = {
+86 |     registryUrl: 'https://user:private@registry.example/prefix/',
+87 |     fetchFn: async (url, init) => {
+88 |       expect(new URL(url).pathname).toBe('/prefix/@link-assistant%2Fagent/0.33.0');
+                                         ^
+error: expect(received).toBe(expected)
+
+Expected: "/prefix/@link-assistant%2Fagent/0.33.0"
+Received: "/prefix/@link-assistant%2Fagent"
+
+      at fetchFn (/tmp/gh-issue-solver-1798799392360/js/tests/ci-audit-366.js:88:37)
+      at isPackageVersionPublished (/tmp/gh-issue-solver-1798799392360/scripts/npm-registry.mjs:79:26)
+      at <anonymous> (/tmp/gh-issue-solver-1798799392360/js/tests/ci-audit-366.js:96:16)
+(fail) the registry probe checks the exact version and never prints credentials [0.41ms]
+(pass) both lockfiles resolve the same direct glob, ignore and minimatch versions [1.48ms]
+
+ 1 pass
+ 6 fail
+ 12 expect() calls
+Ran 7 tests across 1 file. [15.00ms]

@@ -1,0 +1,11 @@
+.github/workflows/dependency-freshness.yml: pipeline-status covers all 2 other job(s).
+.github/workflows/integration-tests.yml: pipeline-status covers all 2 other job(s).
+.github/workflows/js.yml: pipeline-status covers all 10 other job(s).
+.github/workflows/links.yml: pipeline-status covers all 1 other job(s).
+.github/workflows/model-catalogue.yml: pipeline-status covers all 1 other job(s).
+.github/workflows/model-drift.yml: pipeline-status covers all 1 other job(s).
+.github/workflows/model-tests.yml: pipeline-status covers all 1 other job(s).
+.github/workflows/rerun-unacquired.yml: pipeline-status covers all 1 other job(s).
+.github/workflows/rust.yml: pipeline-status covers all 8 other job(s).
+.github/workflows/security.yml: pipeline-status covers all 4 other job(s).
+.github/workflows/workflows.yml: pipeline-status covers all 3 other job(s).
