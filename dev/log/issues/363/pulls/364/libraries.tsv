@@ -1,0 +1,4 @@
+@langchain/core	1.5.7	Core LangChain.js abstractions and schemas	git+ssh://git@github.com/langchain-ai/langchainjs.git
+lino-objects-codec	1.3.6	A library to encode/decode objects to/from links notation	git+https://github.com/link-foundation/lino-objects-codec.git
+gpt-tokenizer	4.1.2	A pure JavaScript BPE tokenizer with model metadata and pricing for GPT-5, GPT-4o, o-series, and other OpenAI models	git+https://github.com/niieani/gpt-tokenizer.git
+ai	7.1.23	The TypeScript AI library by Vercel. Type-safe text, streaming, structured outputs, tool calling, agents, embeddings, images, audio, and video for any model via Vercel AI Gateway or direct provider packages.	https://github.com/vercel/ai

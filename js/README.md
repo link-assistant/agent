@@ -277,6 +277,33 @@ echo "Keep going" | agent --resume ses_abc123xyz --no-fork
 
 **Note**: By default, `--resume` and `--continue` create a new session ID (fork) to preserve the original conversation history. Use `--no-fork` to continue in the same session.
 
+### File-linked conversation history
+
+Use `--conversation-history-as-a-file-link` to keep a full local transcript while sending a smaller window to the model. The first system message contains a stable file URL and a local path, including when you supply your own instructions. The agent can recover earlier messages with its file tools. Choose a model and tool preset with local read access. A remote model cannot open the URL on its own.
+
+```bash
+# Keep the newest messages that fit half the model context, with a floor of two.
+agent --conversation-history-as-a-file-link \
+  --conversation-history-context-percent 50 --conversation-history-min-messages 2 \
+  -p "Review the tests and remember which ones cover caching."
+
+# Continue in the same session and grow a new prefix after each reset.
+agent --continue --no-fork --conversation-history-as-a-file-link \
+  --conversation-history-mode reset --conversation-history-format lino \
+  --conversation-history-standard pi -p "Check the caching tests again."
+```
+
+- **Continuous** keeps the newest contiguous messages that fit. Set `--conversation-history-min-messages` to retain more even if they exceed the target. The default is one. A stored assistant message includes its tool calls and results together.
+- **Reset** clears prior history back to the link at the threshold and appends the input needing a reply. Until the next reset, the prefix can be reused by a provider with prompt caching. A tool step keeps the call and result together. The minimum applies only to continuous mode.
+- Both modes target 75% of model context by default. The estimate includes system instructions and tools. Leave space for output and tokenizer differences. Unknown or unlimited context has no percentage cutoff. Use `--conversation-history-max-messages` to cap the count in either mode. A provider can still reject an oversized request.
+- Choose `json` for an array, `jsonl` for one JSON record per line (default), or `lino` for one Links Notation record per line. The default `unified-opencode` (also `unified`) keeps complete Agent messages with their parts. Select `opencode`, `codex` or `pi` for native message shapes. `unified-codex` and `unified-pi` also carry the original record in `agent`. These are transcript projections for reading. Resume through Agent's session ID. History settings are independent of stdin and stdout.
+
+The file lives under `$XDG_DATA_HOME/link-assistant-agent/history/<sessionID>.<standard>.<format>` (normally under `~/.local/share` on Linux). Agent refreshes it before model calls and after the final reply. Changing encoding or standard creates a separate snapshot. Resuming a fork gives it its own file. Session deletion removes its snapshots.
+
+**Privacy** — The file can include sensitive prompts, reasoning, attachments and tool output. Agent writes it with private permissions on POSIX. The provider sees the local path and any data the agent reads back. Avoid sharing the file or reading the entire transcript into a small context.
+
+The flag skips AI summaries, automatic compaction and tool-output pruning. It cannot recover data already removed from storage. Omit it on the next invocation to return to normal behavior.
+
 ## CLI Options
 
 ```bash
@@ -287,6 +314,13 @@ Options:
                                  Default: kilo/nemotron-3.5-super-vl-free
   --protocol                     opencode, codex, pi, unified, unified-opencode, unified-codex or unified-pi
   --wire-format                  json or lino for both stdin and output
+  --conversation-history-as-a-file-link   Enable file-linked history (default off)
+  --conversation-history-mode             continuous (default) or reset
+  --conversation-history-context-percent  Input target above 0 and up to 100 (default 75)
+  --conversation-history-min-messages     Positive continuous minimum (default 1)
+  --conversation-history-max-messages     Optional integer cap at least as large as the minimum
+  --conversation-history-format           json, jsonl (default) or lino
+  --conversation-history-standard         Same choices as --protocol (default unified-opencode)
   --tool-preset                  current (default), opencode, codex or pi
   --prompt-preset                current, minimal or empty
   --json-standard                Legacy opencode (default), claude, codex, pi or unified presets
