@@ -180,7 +180,16 @@ test('a definite Cargo authentication failure permits only one secret fallback',
     expect(uploads).toEqual(['temporary', 'fallback']);
     expect(requests.at(-1).method).toBe('DELETE');
   }
-  const both = publisher([rejected, rejected]);
+  const both = publisher([
+    rejected,
+    {
+      status: 101,
+      stderr: rejected.stderr.replace(
+        'Invalid authentication token',
+        'authentication failed'
+      ),
+    },
+  ]);
   await expect(both.publish()).rejects.toThrow('rejected the token fallback');
   expect(both.uploads).toEqual(['temporary', 'fallback']);
   const missing = publisher([], { credentials: oidc, exchange: response(403) });
@@ -217,4 +226,13 @@ test('no second publish for ambiguous upload, validation, index lag, or version 
   const lag = publisher([success], { visible: false });
   expect((await lag.publish()).publishCommandSucceeded).toBe(true);
   expect(lag.uploads).toHaveLength(1);
+});
+
+test('truncated Cargo output cannot trigger authentication fallback', async () => {
+  const interrupted = publisher([
+    { ...rejected, status: null, signal: 'SIGTERM' },
+  ]);
+  await expect(interrupted.publish()).rejects.toThrow('Cargo did not complete');
+  expect(interrupted.uploads).toEqual(['temporary']);
+  expect(interrupted.requests.at(-1).method).toBe('DELETE');
 });

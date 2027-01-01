@@ -37,9 +37,13 @@ function rejectedCredential(stderr) {
   }
   return (
     cause[1].startsWith('401') ||
-    /^(?:Invalid authentication token|The provided access token is not valid for crate `[^\n`]+`)$/i.test(
-      cause[2]
-    )
+    [
+      'Invalid authentication token',
+      'authentication failed',
+      'this action requires authentication',
+      'this token does not have the required permissions to perform this action',
+    ].includes(cause[2]) ||
+    /^The provided access token is not valid for crate `[^`]+`$/.test(cause[2])
   );
 }
 
@@ -65,7 +69,9 @@ export function classifyCargoPublish({ code, stdout = '', stderr = '' }) {
     return { success: false, error, output };
   }
 
-  const error = new Error(`cargo publish exited with code ${code}`);
+  const error = new Error(
+    `cargo publish exited with code ${code}. Check the version on crates.io before rerunning the release.`
+  );
   error.nonRetryable = true;
   return {
     success: false,

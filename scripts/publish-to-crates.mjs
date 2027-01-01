@@ -63,7 +63,7 @@ export function publishCrate({
           delete cargoEnv.CARGO_TOKEN;
           delete cargoEnv.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
           delete cargoEnv.ACTIONS_ID_TOKEN_REQUEST_URL;
-          const { status, stdout, stderr } = run(
+          const { status, stdout, stderr, error, signal } = run(
             'cargo',
             ['publish', '--allow-dirty'],
             {
@@ -72,9 +72,16 @@ export function publishCrate({
               env: cargoEnv,
             }
           );
+          // An interrupted process or truncated pipe can end in the middle
+          // of a diagnostic. Its output cannot prove a credential rejection.
+          if (error || signal || typeof status !== 'number') {
+            throw new Error(
+              'Cargo did not complete. Verify the version on crates.io before rerunning the release.'
+            );
+          }
           // Classify privately. Cargo diagnostics may contain credentials or
           // workflow commands from build scripts and registry responses.
-          return classifyCargoPublish({ code: status ?? 1, stdout, stderr });
+          return classifyCargoPublish({ code: status, stdout, stderr });
         },
         { env, fetchFn, log }
       );
