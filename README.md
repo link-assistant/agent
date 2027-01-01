@@ -182,7 +182,7 @@ All 13 tools are **enabled by default** with **no configuration required**. See 
 
 This agent reproduces OpenCode's `run --format json` command architecture:
 
-- [Keep conversation history in a local file](js/README.md#file-linked-conversation-history) and roll the model context without compaction.
+- [Keep conversation history in a local file](js/README.md#file-linked-conversation-history) and roll context with or without [compaction checkpoints and a running summary](js/README.md#compaction-checkpoints).
 - Choose [headless tools and streaming protocols](docs/headless-protocols.md) for OpenCode, Codex, Pi or unified input and output.
 - The JavaScript CLI streams JSON by default. Use [`--format lino`](js/README.md#reasoning-and-links-notation) for one Links Notation record per event.
 - **Event Types**: `tool_use`, `reasoning`, `text`, `step_start`, `step_finish`, `error`

@@ -1,0 +1,13 @@
+https://github.com/link-assistant/agent/issues/363 we need to make sure we can combine giving a link to conversation + auto-compaction summary. That might be separate option.
+
+Also we should be able to save these compaction checkpoints in the conversation, so it is possible for AI to quickly refresh on any checkpoint so on.
+
+As well as we can have experimental option of conversation wide summary, that is updated after each checkpoint summary is ready.
+
+So if for people who want it both full access to conversation preserved and also auto-compaction as checkpoint summary. And also entire conversation summary updated only after each next checkpoint.
+
+We need to make sure we have separate options for that all, and we can easily configure any possible configuration of them.
+
+We need to collect data related about the issue to this repository, make sure we compile that data to `./dev/log/issues/{i-id}/pulls/{p-id}` folder, and use it to do deep case study analysis (also make sure to search online for additional facts and data), list of each and all requirements from the issue, and propose possible solutions and solution plans for each requirement (we should also check known existing components/libraries online, that solve similar problem or can help in solutions).
+
+Please plan and execute everything in this single pull request and a single working session, you have unlimited time and context, as context auto-compacts and you can continue indefinitely, until each and every requirement fully addressed, and everything is totally done.

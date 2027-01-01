@@ -302,7 +302,36 @@ The file lives under `$XDG_DATA_HOME/link-assistant-agent/history/<sessionID>.<s
 
 **Privacy** — The file can include sensitive prompts, reasoning, attachments and tool output. Agent writes it with private permissions on POSIX. The provider sees the local path and any data the agent reads back. Avoid sharing the file or reading the entire transcript into a small context.
 
-The flag skips AI summaries, automatic compaction and tool-output pruning. It cannot recover data already removed from storage. Omit it on the next invocation to return to normal behavior.
+File-linked history skips per-turn AI summaries and tool-output pruning. It cannot recover data already removed from storage. It also skips automatic compaction unless you enable it explicitly.
+
+### Compaction checkpoints
+
+Use any combination of these four switches. Repeat the ones you want when you resume.
+
+| Switch                                  | Default                                                               | Effect                                                                                                                                                                                                                                                    |
+| --------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--conversation-history-as-a-file-link` | Off                                                                   | Link the entire transcript and bound the working window.                                                                                                                                                                                                  |
+| `--auto-compaction`                     | Off with a file link, on otherwise unless disabled by the environment | Summarize on context pressure or provider overflow. With a link, also summarize before continuous or reset rolling would drop messages. Use `--no-auto-compaction` to turn it off. An explicit flag overrides `LINK_ASSISTANT_AGENT_DISABLE_AUTOCOMPACT`. |
+| `--save-compaction-checkpoints`         | Off                                                                   | Mark successful compaction summaries in the conversation and link a private index for reading individual checkpoints.                                                                                                                                     |
+| `--experimental-conversation-summary`   | Off                                                                   | After each successful compaction, ask the compaction model to combine the new checkpoint with the previous overview. Include the updated overview as historical context on subsequent requests.                                                           |
+
+```bash
+# Combine all four. Set a small message cap to exercise the first checkpoint.
+printf 'Remember the word elm.\nWhat was the word?\n' | agent \
+  --no-auto-merge-queued-messages --conversation-history-as-a-file-link \
+  --conversation-history-max-messages 1 --auto-compaction \
+  --save-compaction-checkpoints --experimental-conversation-summary
+
+# Read an older checkpoint without generating another or linking the transcript.
+agent --continue --no-fork --no-auto-compaction --save-compaction-checkpoints \
+  -p "Read checkpoint 1 and list the original goals."
+```
+
+The latest compaction summary stays in working context alongside the link. Its tokens count against the budget, outside the recent message cap. If a new request triggers rolling, Agent keeps that request intact after the summary. A provider can still reject a summary or request that exceeds its context.
+
+Normal compaction already stores its working summary. Saving checkpoints adds `info.checkpoint` to each new successful summary and exposes `history/<sessionID>.checkpoints.jsonl` in the same private directory as transcripts. Each line contains a one-based number, message ID, creation time and summary. For checkpoint 3, use the read tool with `offset=2` and `limit=1`. For long lines, use `columnOffset`. The index works with all transcript formats and also with the transcript disabled. Forks have their own paths and message IDs.
+
+The overview costs one extra model request per completed checkpoint. It is stored as `info.conversationSummary` on that summary. If the update fails, Agent keeps the previous overview. No new model calls for the overview occur on ordinary turns, resume, fork, or failed compactions. The two opt-ins can reuse saved data when auto-compaction is off. Neither enables compaction on its own. Per-turn `--summarize-session` metadata is separate. Treat both summaries and the checkpoint file as sensitive conversation data.
 
 ## CLI Options
 
@@ -315,6 +344,9 @@ Options:
   --protocol                     opencode, codex, pi, unified, unified-opencode, unified-codex or unified-pi
   --wire-format                  json or lino for both stdin and output
   --conversation-history-as-a-file-link   Enable file-linked history (default off)
+  --auto-compaction                       Compact before rolling or on overflow
+  --save-compaction-checkpoints           Save and link a checkpoint index
+  --experimental-conversation-summary     Refresh the overview at each checkpoint
   --conversation-history-mode             continuous (default) or reset
   --conversation-history-context-percent  Input target above 0 and up to 100 (default 75)
   --conversation-history-min-messages     Positive continuous minimum (default 1)
