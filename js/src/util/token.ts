@@ -1,3 +1,4 @@
+import { traceStream } from '../cli/stream-trace';
 import { Log } from './log';
 
 /**
@@ -47,15 +48,18 @@ export namespace Token {
 
   function getEncoder(): { encode: (text: string) => number[] } | null {
     if (_encoder !== undefined) return _encoder;
+    traceStream('tokenizer.load');
     try {
       // Dynamic import to keep gpt-tokenizer optional.
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       const mod = require('gpt-tokenizer/encoding/o200k_base');
       _encoder = mod;
+      traceStream('tokenizer.ready');
       log.info(() => ({ message: 'loaded gpt-tokenizer (o200k_base)' }));
       return _encoder;
     } catch {
       _encoder = null;
+      traceStream('tokenizer.fallback');
       log.info(() => ({
         message:
           'gpt-tokenizer not available, using character-based estimation',

@@ -6,7 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { CratesAuthError, withCratesCredential } from './crates-auth.mjs';
 import { parseCrateInfo } from './rust-package-info.mjs';
 
-export async function preflight(target, env = process.env, fetchFn = fetch) {
+export async function preflight(
+  target,
+  env = process.env,
+  fetchFn = fetch,
+  log = () => {}
+) {
   const request = (url, options = {}) =>
     fetchFn(url, {
       ...options,
@@ -59,7 +64,7 @@ export async function preflight(target, env = process.env, fetchFn = fetch) {
         return {
           verdict: 'verified',
           message:
-            'npm package-scoped OIDC exchange verified; token discarded.',
+            'npm package-scoped OIDC exchange verified. Token discarded. Direct publish access remains unverified. Confirm Allowed actions → npm publish in trusted publisher settings.',
         };
       }
       return {
@@ -115,7 +120,7 @@ export async function preflight(target, env = process.env, fetchFn = fetch) {
           message: `crates.io publish probe returned HTTP ${response.status}; check token publish scope and crate ownership.`,
         };
       },
-      { env, fetchFn }
+      { env, fetchFn, log }
     );
     return { verdict, message: `${source}: ${message}` };
   } catch (error) {
@@ -144,7 +149,7 @@ if (
       '::notice::Release credential verification is deferred to main. Pull requests do not publish or require release secrets.'
     );
   } else {
-    const result = await preflight(target);
+    const result = await preflight(target, process.env, fetch, console.log);
     console.log(
       `${result.verdict === 'verified' ? '' : '::error::'}${result.message}`
     );

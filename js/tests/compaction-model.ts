@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { test, expect, describe } from 'bun:test';
 
 /**
@@ -444,6 +445,10 @@ describe('compaction model cascade logging', () => {
       stderr: 'pipe',
       env: {
         ...process.env,
+        MODELS_DEV_API_JSON: join(
+          import.meta.dir,
+          'fixtures/empty-catalogue.json'
+        ),
         FORMAL_AI_API_KEY: 'formal-ai',
         LINK_ASSISTANT_AGENT_CONFIG_CONTENT: configContent,
       },

@@ -1,0 +1,19 @@
+2027-01-01T13:20:34.608Z Checking @link-assistant/agent@0.34.0
+2027-01-01T13:20:37.933Z [npm-registry] @link-assistant/agent@0.34.0 HTTP 404 age=unknown
+2027-01-01T13:20:37.933Z Verification attempt 1 of 54: version not visible after 2s of polling
+2027-01-01T13:20:42.479Z [npm-registry] @link-assistant/agent@0.34.0 HTTP 404 age=unknown
+2027-01-01T13:20:42.479Z Verification attempt 2 of 54: version not visible after 6s of polling
+2027-01-01T13:20:51.755Z [npm-registry] @link-assistant/agent@0.34.0 HTTP 404 age=unknown
+2027-01-01T13:20:51.755Z Verification attempt 3 of 54: version not visible after 14s of polling
+2027-01-01T13:21:08.776Z [npm-registry] @link-assistant/agent@0.34.0 HTTP 404 age=unknown
+2027-01-01T13:21:08.779Z Verification attempt 4 of 54: version not visible after 30s of polling
+2027-01-01T13:21:39.992Z [npm-registry] @link-assistant/agent@0.34.0 HTTP 404 age=unknown
+2027-01-01T13:21:39.993Z Verification attempt 5 of 54: version not visible after 60s of polling
+2027-01-01T13:22:10.909Z [npm-registry] @link-assistant/agent@0.34.0 HTTP 404 age=unknown
+2027-01-01T13:22:10.909Z Verification attempt 6 of 54: version not visible after 90s of polling
+2027-01-01T13:22:41.824Z [npm-registry] @link-assistant/agent@0.34.0 HTTP 404 age=unknown
+2027-01-01T13:22:41.825Z Verification attempt 7 of 54: version not visible after 120s of polling
+2027-01-01T13:23:12.750Z [npm-registry] @link-assistant/agent@0.34.0 HTTP 404 age=unknown
+2027-01-01T13:23:12.751Z Verification attempt 8 of 54: version not visible after 150s of polling
+2027-01-01T13:23:43.950Z [npm-registry] @link-assistant/agent@0.34.0 HTTP 200 age=unknown
+2027-01-01T13:23:43.954Z Verification succeeded on attempt 9

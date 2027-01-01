@@ -1,0 +1,6 @@
+Cloning into '/tmp/tmp.nDhliD2fzS/consumer'...
+Submodule 'reference-qwen3-coder' (file:///tmp/tmp.nDhliD2fzS/qwen) registered for path 'reference-qwen3-coder'
+Cloning into '/tmp/tmp.nDhliD2fzS/consumer/reference-qwen3-coder'...
+Submodule path 'reference-qwen3-coder': checked out 'f14242d0f37596c7cc93230fb3379279f9ea943d'
+fatal: No url found for submodule path 'reference-qwen3-coder/qwencoder-eval/instruct/eval_plus/evalplus' in .gitmodules
+fatal: Failed to recurse into submodule path 'reference-qwen3-coder'

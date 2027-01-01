@@ -22,6 +22,7 @@ import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { readPublicRelease } from './github-release.mjs';
 import { isCrateVersionPublished } from './crates-registry.mjs';
 import { readCrateInfo } from './rust-package-info.mjs';
 import { getRustRoot, parseRustRootConfig } from './rust-paths.mjs';
@@ -129,11 +130,19 @@ async function main() {
   const state = {
     hasFragments: process.env.HAS_FRAGMENTS === 'true',
     tagExists: succeeds('git', ['rev-parse', '--verify', '--quiet', tag]),
-    releaseExists: succeeds('gh', [
-      'api',
-      `repos/${repository}/releases/tags/${tag}`,
-      '--silent',
-    ]),
+    releaseExists: Boolean(
+      await readPublicRelease(
+        () =>
+          JSON.parse(
+            execFileSync(
+              'gh',
+              ['api', `repos/${repository}/releases/tags/${tag}`],
+              { encoding: 'utf8', stdio: 'pipe' }
+            )
+          ),
+        tag
+      )
+    ),
     cratePublished: await readCratePublished(name, version),
   };
   console.log(`${name}@${version}:`, state);

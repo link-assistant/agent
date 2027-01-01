@@ -6,7 +6,7 @@ import {
 } from '../../scripts/github-release.mjs';
 
 const tag = 'js-v1.0.1';
-const release = { id: 123, tag_name: tag, draft: false };
+const release = { id: 123, tag_name: tag, draft: false, prerelease: false };
 const failed = (error) => () => Promise.reject(error);
 const found = (data) => () => Promise.resolve(data);
 
@@ -39,7 +39,7 @@ describe('GitHub release failures (#340)', () => {
     expect(
       await createOrFindRelease({
         tag,
-        create: found({}),
+        create: found(release),
         read: failed(new Error('must not query')),
       })
     ).toBe(true);
@@ -62,6 +62,7 @@ describe('GitHub release failures (#340)', () => {
       failed(new Error('Bad credentials (HTTP 401)')),
       found({ ...release, tag_name: 'different-tag' }),
       found({ ...release, draft: true }),
+      found({ ...release, prerelease: true }),
       found({ ...release, id: undefined }),
     ]) {
       await expect(
@@ -70,14 +71,30 @@ describe('GitHub release failures (#340)', () => {
     }
   });
 
-  test('formatting skips an explicit missing release but propagates other errors', async () => {
+  test('creation, recovery and formatting reject invalid public release metadata', async () => {
+    for (const page of [
+      { ...release, draft: true },
+      { ...release, prerelease: true },
+      { ...release, tag_name: 'other' },
+      { ...release, prerelease: undefined },
+    ]) {
+      await expect(
+        createOrFindRelease({ tag, create: found(page), read: found(release) })
+      ).rejects.toThrow('public GitHub release');
+      await expect(findReleaseId(found(page), tag)).rejects.toThrow(
+        'public GitHub release'
+      );
+    }
+  });
+
+  test('lookup distinguishes an explicit missing release but propagates other errors', async () => {
     const missing = Object.assign(
       new Error('Command failed with exit code 1'),
       {
         stderr: 'gh: Not Found (HTTP 404)',
       }
     );
-    expect(await findReleaseId(failed(missing))).toBe(null);
+    expect(await findReleaseId(failed(missing), tag)).toBe(null);
     for (const message of [
       'Bad credentials (HTTP 401)',
       'Forbidden (HTTP 403)',
@@ -85,9 +102,11 @@ describe('GitHub release failures (#340)', () => {
       'Not Found without an HTTP status',
     ]) {
       const error = new Error(message);
-      await expect(findReleaseId(failed(error))).rejects.toBe(error);
+      await expect(findReleaseId(failed(error), tag)).rejects.toBe(error);
     }
-    expect(await findReleaseId(found(release))).toBe('123');
-    await expect(findReleaseId(found({}))).rejects.toThrow('valid release ID');
+    expect(await findReleaseId(found(release), tag)).toBe('123');
+    await expect(findReleaseId(found({}), tag)).rejects.toThrow(
+      'valid release ID'
+    );
   });
 });

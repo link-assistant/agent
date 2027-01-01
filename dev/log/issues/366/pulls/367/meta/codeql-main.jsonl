@@ -1,0 +1,3 @@
+{"category":".github/workflows/security.yml:codeql/language:rust","commit_sha":"4a1c9f9dc06a243d022b2459ce4af7076f21474a","error":"","results_count":0,"sarif_id":"8fd55f1a-05c8-11f2-826d-c7aa740632d3"}
+{"category":".github/workflows/security.yml:codeql/language:javascript-typescript","commit_sha":"4a1c9f9dc06a243d022b2459ce4af7076f21474a","error":"","results_count":0,"sarif_id":"f986fee2-05c7-11f2-8223-9bfdd61e3a13"}
+{"category":".github/workflows/security.yml:codeql/language:actions","commit_sha":"4a1c9f9dc06a243d022b2459ce4af7076f21474a","error":"","results_count":0,"sarif_id":"e641100c-05c7-11f2-8a6c-d72276f307d3"}

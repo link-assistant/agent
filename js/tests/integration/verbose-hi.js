@@ -1,6 +1,5 @@
 import { test, expect, setDefaultTimeout } from 'bun:test';
-// @ts-ignore
-import { sh } from 'command-stream';
+import { runVerboseHi } from '../lib/verbose-cli.js';
 
 import { inspectVerboseHttpLog } from '../lib/verbose-http-log.js';
 
@@ -27,17 +26,7 @@ setDefaultTimeout(120000);
  */
 
 test('Agent-cli --verbose mode logs HTTP requests and responses for "hi"', async () => {
-  const projectRoot = process.cwd();
-  const input = '{"message":"hi"}';
-
-  // Run with --verbose and --no-retry-on-rate-limits to get verbose HTTP logs
-  const result = await sh(
-    `echo '${input}' | bun run ${projectRoot}/src/index.js --verbose --no-retry-on-rate-limits`,
-    { timeout: 110000 }
-  );
-
-  const stdout = result.stdout || '';
-  const stderr = result.stderr || '';
+  const { stdout, stderr, exchange } = await runVerboseHi();
   const combined = `${stdout}\n${stderr}`;
 
   console.log('\n=== Verbose test: stdout length:', stdout.length);
@@ -46,7 +35,11 @@ test('Agent-cli --verbose mode logs HTTP requests and responses for "hi"', async
   // The agent must have produced output at all.
   expect(stdout.length).toBeGreaterThan(0);
 
-  const { checks, failures, status } = inspectVerboseHttpLog(combined);
+  expect(exchange, 'No complete HTTP POST exchange logged').toBeDefined();
+  const { checks, failures, status } = inspectVerboseHttpLog(
+    combined,
+    exchange
+  );
 
   for (const [name, passed] of Object.entries(checks)) {
     console.log(`   - ${name}: ${passed ? '✓' : '✗'}`);
@@ -56,7 +49,7 @@ test('Agent-cli --verbose mode logs HTTP requests and responses for "hi"', async
   if (status !== null && status !== 200) {
     // Informational: the provider is having a bad day, the logging still works.
     console.log(
-      `⚠ Provider responded with ${status}; verbose logging is still verified.`
+      `Provider returned HTTP ${status}. Checking the logging contract.`
     );
   }
 

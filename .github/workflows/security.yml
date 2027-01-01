@@ -59,12 +59,19 @@ jobs:
         uses: github/codeql-action/autobuild@v4
 
       - name: Analyze
+        id: analyze
         uses: github/codeql-action/analyze@v4
         with:
           output: codeql-results
 
       - name: Require complete CodeQL results and report findings
         run: node scripts/check-codeql-results.mjs codeql-results
+
+      - name: Verify stored CodeQL analysis for this commit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SARIF_ID: ${{ steps.analyze.outputs.sarif-id }}
+        run: node scripts/check-stored-analysis.mjs
 
   dependency-review:
     name: Dependency Review

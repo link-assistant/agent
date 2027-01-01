@@ -1,0 +1,3 @@
+npm/npm-registry-fetch	https://github.com/npm/npm-registry-fetch	like fetch() but for the npm registry
+npm/pacote	https://github.com/npm/pacote	npm fetcher
+changesets/changesets	https://github.com/changesets/changesets	🦋 A tool to manage versioning and changelogs with a focus on monorepos

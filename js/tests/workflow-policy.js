@@ -227,16 +227,21 @@ describe('workflow token permissions', () => {
 });
 
 describe('CI timeout policy', () => {
-  test('every job declares a timeout of 1 to 30 minutes', () => {
+  test('only npm publication jobs may exceed the 30 minute backstop', () => {
     const missing = [];
 
     for (const { file, body } of workflows) {
       for (const jobId of listJobs(body)) {
-        if (
-          !/^ {4}timeout-minutes:\s*(?:[1-9]|[12]\d|30)\s*$/m.test(
-            getJobBlock(body, jobId)
-          )
-        ) {
+        // #366 requires 25.5 minutes of sleeps plus bounded network
+        // requests, dependency installation and GitHub release post-steps.
+        const cap =
+          file === 'js.yml' && ['release', 'instant-release'].includes(jobId)
+            ? 50
+            : 30;
+        const minutes = Number(
+          getJobBlock(body, jobId).match(/^ {4}timeout-minutes: (\d+) *$/m)?.[1]
+        );
+        if (!(minutes >= 1 && minutes <= cap)) {
           missing.push(`${file}:${jobId}`);
         }
       }

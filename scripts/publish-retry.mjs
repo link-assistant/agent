@@ -12,8 +12,9 @@
  * failure.
  */
 
-// 2 + 4 + 8 + 16 + (9 * 30) seconds = five minutes of polling.
-export const DEFAULT_VERIFY_ATTEMPTS = 13;
+// 2 + 4 + 8 + 16 + (50 * 30) seconds = 25.5 minutes. In #366 npm
+// recorded the version 20m15s after Changesets reported a successful upload.
+export const DEFAULT_VERIFY_ATTEMPTS = 54;
 export const DEFAULT_VERIFY_INITIAL_DELAY = 2000;
 export const DEFAULT_VERIFY_MAX_DELAY = 30000;
 
@@ -36,7 +37,7 @@ const ALREADY_PUBLISHED_PATTERNS = [
   'cannot publish over the previously published version',
   'cannot publish over previously published version',
   'you cannot publish over the previously published versions',
-  'already published',
+  'previously staged version',
   // cargo / crates.io
   'already exists on crates.io index',
   'crate already uploaded',
@@ -52,6 +53,14 @@ const ALREADY_PUBLISHED_PATTERNS = [
  */
 export function isAlreadyPublishedError(output, extraPatterns = []) {
   const lowerOutput = String(output || '').toLowerCase();
+  // Changesets also prints "0 packages are already published" on failures.
+  if (
+    /\balready published\b/.test(
+      lowerOutput.replace(/\b0 packages are already published/g, '')
+    )
+  ) {
+    return true;
+  }
   return [...ALREADY_PUBLISHED_PATTERNS, ...extraPatterns].some((pattern) =>
     lowerOutput.includes(pattern)
   );
@@ -78,24 +87,32 @@ export async function waitForVersionOnRegistry({
   log = () => {},
 }) {
   let delay = initialDelay;
+  let waited = 0;
+  let lastError;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     await sleepFn(delay);
+    waited += delay;
     let found = false;
     try {
       found = await verify();
+      lastError = undefined;
     } catch (error) {
-      // A transient registry/network error is indistinguishable from a miss
-      // here, so polling continues and the release is not failed at this point.
+      lastError = error;
       log(`Verification attempt ${attempt} errored: ${error.message}`);
     }
     if (found) {
       log(`Verification succeeded on attempt ${attempt}`);
       return true;
     }
-    log(
-      `Verification attempt ${attempt} of ${attempts}: version not visible yet`
-    );
+    if (!lastError) {
+      log(
+        `Verification attempt ${attempt} of ${attempts}: version not visible after ${waited / 1000}s of polling`
+      );
+    }
     delay = Math.min(delay * 2, maxDelay);
+  }
+  if (lastError) {
+    throw lastError;
   }
   return false;
 }
@@ -113,6 +130,16 @@ function shouldVerify({ success, error, output, log }) {
   if (success) {
     return true;
   }
+  // The server may have committed the upload before the connection failed.
+  if (
+    !error?.nonRetryable &&
+    /ECONNRESET|ETIMEDOUT|EPIPE|socket hang up|premature close|E50[024]|connection reset|fetch failed/i.test(
+      [error?.code, error?.message, output].join(' ')
+    )
+  ) {
+    log('Publish response lost. Verifying without another upload.');
+    return true;
+  }
   if (!isAlreadyPublishedError(output || error?.message || '')) {
     return false;
   }
@@ -127,12 +154,13 @@ function shouldVerify({ success, error, output, log }) {
  * @param {boolean} verified
  * @returns {{success: boolean, error: Error|null}}
  */
-function verificationOutcome(verified, registryLabel) {
+function verificationOutcome(verified, registryLabel, cause) {
   if (verified) {
     return { success: true, error: null };
   }
   const error = new Error(
-    `Package not found on ${registryLabel} after publish; verification polling exhausted`
+    `Publication state unknown on ${registryLabel}: ${cause?.message ?? 'verification polling exhausted'}`,
+    { cause }
   );
   error.nonRetryable = true;
   error.verificationFailed = true;
@@ -178,14 +206,20 @@ export async function publishWithRetry({
     const { success, error, output } = await publish();
 
     if (shouldVerify({ success, error, output, log })) {
-      const verified = await waitForVersionOnRegistry({
-        verify,
-        sleepFn,
-        log,
-        ...verifyOptions,
-      });
+      let verified;
+      let cause;
+      try {
+        verified = await waitForVersionOnRegistry({
+          verify,
+          sleepFn,
+          log,
+          ...verifyOptions,
+        });
+      } catch (failure) {
+        cause = failure;
+      }
       return {
-        ...verificationOutcome(verified, registryLabel),
+        ...verificationOutcome(verified, registryLabel, cause),
         publishAttempts,
         publishCommandSucceeded: success,
       };
@@ -207,6 +241,24 @@ export async function publishWithRetry({
         `Publish failed: ${error?.message}, waiting ${retryDelay / 1000}s before retry...`
       );
       await sleepFn(retryDelay);
+      // A lost response can hide a successful upload. Never repeat a write
+      // while the registry is unreachable or already serving this version.
+      try {
+        if (await verify()) {
+          return {
+            success: true,
+            error: null,
+            publishAttempts,
+            publishCommandSucceeded: false,
+          };
+        }
+      } catch (cause) {
+        return {
+          ...verificationOutcome(false, registryLabel, cause),
+          publishAttempts,
+          publishCommandSucceeded: false,
+        };
+      }
     }
   }
 

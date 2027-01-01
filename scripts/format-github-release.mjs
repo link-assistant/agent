@@ -68,13 +68,16 @@ try {
         capture: true,
       });
     return JSON.parse(result.stdout);
-  });
+  }, tag);
   if (releaseId === null) {
-    console.log(`\u26A0\uFE0F No release exists for ${tag} (HTTP 404)`);
-    process.exit(0);
+    throw new Error(`Cannot format missing GitHub release ${tag} (HTTP 404)`);
   }
 
-  if (releaseId) {
+  if (prefix === 'rust-') {
+    // Rust fragments are already Keep a Changelog Markdown. The npm
+    // formatter expects Changesets headings and links to a JS package.
+    console.log(`Verified ${tag} with native Rust changelog notes.`);
+  } else {
     console.log(`Formatting release notes for ${tag}...`);
     // Pass the trigger commit SHA for PR detection
     // This allows proper PR lookup even if the changelog doesn't have a commit hash

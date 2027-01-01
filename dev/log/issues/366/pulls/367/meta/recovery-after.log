@@ -1,0 +1,22 @@
+Creating GitHub release for js-v0.33.0...
+{"id":42,"draft":false,"prerelease":false,"tag_name":"js-v0.33.0","name":"[js] 0.33.0","body":"### Minor Changes\n\n- a4c2bc7: Add `--conversation-history-as-a-file-link` to keep a complete local transcript and roll the model context continuously or in resets without compaction. Choose JSON, JSONL or Links Notation and OpenCode, Codex, Pi or unified records.","target_commitish":"e434f9f8a088068a0d2b6d41dca25463a6434a2a"}
+✅ Created GitHub release: js-v0.33.0
+JS release recovery failed: Command failed: /home/box/.nvm/versions/node/v26.15.1/bin/node /tmp/gh-issue-solver-1798799392360/scripts/format-github-release.mjs --release-version 0.33.0 --repository fixture/agent --prefix js- --commit-sha 19e4a93f6d033cff6ef8d9a438fbd7a7f741b35a
+❌ Error formatting release notes: GitHub did not confirm the expected release and npm badge
+Error formatting release: Command failed with exit code 1
+
+{"id":42,"draft":false,"prerelease":false,"tag_name":"js-v0.33.0","name":"[js] 0.33.0","body":"### Minor Changes\n\n- a4c2bc7: Add `--conversation-history-as-a-file-link` to keep a complete local transcript and roll the model context continuously or in resets without compaction. Choose JSON, JSONL or Links Notation and OpenCode, Codex, Pi or unified records.","target_commitish":"e434f9f8a088068a0d2b6d41dca25463a6434a2a"}
+Formatting release notes for js-v0.33.0...
+{"id":42,"draft":false,"prerelease":false,"tag_name":"js-v0.33.0","name":"[js] 0.33.0","body":"### Minor Changes\n\n- a4c2bc7: Add `--conversation-history-as-a-file-link` to keep a complete local transcript and roll the model context continuously or in resets without compaction. Choose JSON, JSONL or Links Notation and OpenCode, Codex, Pi or unified records.","target_commitish":"e434f9f8a088068a0d2b6d41dca25463a6434a2a"}
+ℹ️ Found Minor Changes section
+ℹ️ Looking up PR for commit a4c2bc7 (from changelog)
+[{"number":364,"title":"Conversation history"}]
+✅ Found PR #364 containing commit
+{"id":42,"draft":false,"prerelease":false,"tag_name":"js-v0.33.0","name":"[js] 0.33.0","body":"Add `--conversation-history-as-a-file-link` to keep a complete local transcript and roll the model context continuously or in resets without compaction. Choose JSON, JSONL or Links Notation and OpenCode, Codex, Pi or unified records.\n\n**Related Pull Request:** #364\n\n---\n\n[![npm version](https://img.shields.io/badge/npm-0.33.0-blue.svg)](https://www.npmjs.com/package/@link-assistant/agent/v/0.33.0)","target_commitish":"e434f9f8a088068a0d2b6d41dca25463a6434a2a"}
+✅ Formatted release notes for v0.33.0
+   - Added link to PR #364
+   - Added shields.io npm badge
+   - Cleaned up formatting
+✅ Formatted release notes for js-v0.33.0
+js-v0.33.0: recovered
+js-v0.33.0: complete

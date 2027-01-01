@@ -1,0 +1,10 @@
+bun test v1.5.0 (9749a871a)
+
+tests/crates-workflow.js:
+(pass) only main can access credentials and checks mode requires a probe without publishing [7.03ms]
+(pass) both publishers and preflight use the shared scripts without a variable gate or standalone auth action [0.16ms]
+
+ 2 pass
+ 0 fail
+ 39 expect() calls
+Ran 2 tests across 1 file. [19.00ms]

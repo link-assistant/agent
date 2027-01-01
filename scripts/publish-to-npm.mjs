@@ -285,6 +285,9 @@ async function main() {
       return;
     }
 
+    if (error.verificationFailed) {
+      setOutput('verification_failed', 'true');
+    }
     console.error(`❌ Publish failed: ${error.message}`);
     // Authentication / registry-configuration errors will not be fixed by
     // retrying, so print actionable guidance for the operator.

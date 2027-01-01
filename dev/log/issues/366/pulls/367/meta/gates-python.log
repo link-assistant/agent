@@ -1,0 +1,22 @@
+.github/workflows/dependabot-health.yml: pipeline-status covers all 1 other job(s).
+::error file=.github/workflows/dependency-audit.yml::no 'pipeline-status' job: this workflow has no terminal status gate
+.github/workflows/docs.yml: pipeline-status covers all 2 other job(s).
+.github/workflows/links.yml: pipeline-status covers all 1 other job(s).
+::error file=.github/workflows/release.yml::job 'detect-changes' is not in pipeline-status.needs; its failure cannot fail the run
+::error file=.github/workflows/release.yml::job 'lint' is not in pipeline-status.needs; its failure cannot fail the run
+::error file=.github/workflows/release.yml::job 'validate-docs' is not in pipeline-status.needs; its failure cannot fail the run
+::error file=.github/workflows/release.yml::job 'pre-commit' is not in pipeline-status.needs; its failure cannot fail the run
+::error file=.github/workflows/release.yml::job 'dependency-audit' is not in pipeline-status.needs; its failure cannot fail the run
+::error file=.github/workflows/release.yml::job 'release-preflight' is not in pipeline-status.needs; its failure cannot fail the run
+::error file=.github/workflows/release.yml::job 'test' is not in pipeline-status.needs; its failure cannot fail the run
+::error file=.github/workflows/release.yml::job 'build' is not in pipeline-status.needs; its failure cannot fail the run
+::error file=.github/workflows/release.yml::job 'changelog' is not in pipeline-status.needs; its failure cannot fail the run
+::error file=.github/workflows/release.yml::job 'docker-build' is not in pipeline-status.needs; its failure cannot fail the run
+::error file=.github/workflows/release.yml::job 'auto-release' is not in pipeline-status.needs; its failure cannot fail the run
+::error file=.github/workflows/release.yml::job 'manual-release' is not in pipeline-status.needs; its failure cannot fail the run
+::error file=.github/workflows/release.yml::job 'docker-publish-config' is not in pipeline-status.needs; its failure cannot fail the run
+::error file=.github/workflows/release.yml::job 'docker-publish-build' is not in pipeline-status.needs; its failure cannot fail the run
+::error file=.github/workflows/release.yml::job 'docker-publish' is not in pipeline-status.needs; its failure cannot fail the run
+.github/workflows/rerun-unacquired.yml: pipeline-status covers all 1 other job(s).
+.github/workflows/security.yml: pipeline-status covers all 3 other job(s).
+.github/workflows/workflows.yml: pipeline-status covers all 4 other job(s).

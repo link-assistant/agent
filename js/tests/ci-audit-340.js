@@ -127,6 +127,9 @@ describe('release credential preflight', () => {
       );
     });
     expect(result.verdict).toBe('verified');
+    expect(result.message).toContain(
+      'Direct publish access remains unverified'
+    );
     expect(calls[0][0]).toContain(
       'existing=1&audience=npm%3Aregistry.npmjs.org'
     );

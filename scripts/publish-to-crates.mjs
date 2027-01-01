@@ -21,8 +21,7 @@ import { syncReleaseCheckout } from './release-safety.mjs';
 import { readCrateInfo } from './rust-package-info.mjs';
 import { getRustRoot, parseRustRootConfig } from './rust-paths.mjs';
 
-// crates.io index propagation is slower than npm's, so verification starts
-// later and is given more attempts.
+// Keep the crates.io polling schedule independent of npm propagation.
 const VERIFY_OPTIONS = {
   attempts: 8,
   initialDelay: 10000,
@@ -127,7 +126,7 @@ async function main() {
       return;
     }
 
-    const { success, error, publishCommandSucceeded } = await publishCrate({
+    const { success, error } = await publishCrate({
       rustRoot,
       verify,
     });
@@ -139,18 +138,9 @@ async function main() {
       return;
     }
 
-    // cargo accepted the upload but the crates.io index has not exposed it
-    // within the polling window. Failing here would mark a completed release
-    // as failed, so the accepted upload is reported as the outcome instead.
-    if (error?.verificationFailed && publishCommandSucceeded) {
-      console.warn(
-        `cargo publish succeeded but ${crateName}@${currentVersion} is not visible on crates.io yet; treating as published.`
-      );
-      setOutput('published', 'true');
-      setOutput('published_version', currentVersion);
-      return;
+    if (error?.verificationFailed) {
+      setOutput('verification_failed', 'true');
     }
-
     console.error(`❌ Publish failed: ${error.message}`);
     setOutput('published', 'false');
     process.exit(1);

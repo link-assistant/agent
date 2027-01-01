@@ -1,0 +1,25 @@
+@link-assistant%2Fagent
+HTTP/2 200
+date: Fri, 01 Jan 2027 10:35:45 GMT
+cache-control: public, max-age=300
+last-modified: Fri, 01 Jan 2027 10:12:54 GMT
+{"name":"@link-assistant/agent","version":null,"latest":"0.33.0","time":"2027-01-01T10:12:52.813Z","exact":"0.33.0","tarball":null,"error":null}
+@link-assistant%2fagent
+HTTP/2 200
+date: Fri, 01 Jan 2027 10:36:03 GMT
+age: 62
+cache-control: public, max-age=300
+last-modified: Fri, 01 Jan 2027 10:12:54 GMT
+{"name":"@link-assistant/agent","version":null,"latest":"0.33.0","time":"2027-01-01T10:12:52.813Z","exact":"0.33.0","tarball":null,"error":null}
+@link-assistant/agent/0.33.0
+HTTP/2 200
+date: Fri, 01 Jan 2027 10:36:09 GMT
+{"name":"@link-assistant/agent","version":"0.33.0","latest":null,"time":null,"exact":null,"tarball":"https://registry.npmjs.org/@link-assistant/agent/-/agent-0.33.0.tgz","error":null}
+@link-assistant%2Fagent/0.33.0
+HTTP/2 200
+date: Fri, 01 Jan 2027 10:36:10 GMT
+{"name":"@link-assistant/agent","version":"0.33.0","latest":null,"time":null,"exact":null,"tarball":"https://registry.npmjs.org/@link-assistant/agent/-/agent-0.33.0.tgz","error":null}
+@link-assistant%2fagent/0.33.0
+HTTP/2 200
+date: Fri, 01 Jan 2027 10:36:11 GMT
+{"name":"@link-assistant/agent","version":"0.33.0","latest":null,"time":null,"exact":null,"tarball":"https://registry.npmjs.org/@link-assistant/agent/-/agent-0.33.0.tgz","error":null}

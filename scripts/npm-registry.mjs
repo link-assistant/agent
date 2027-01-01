@@ -2,7 +2,9 @@ export const DEFAULT_NPM_REGISTRY_URL = 'https://registry.npmjs.org';
 
 function getNpmRegistryFromEnv() {
   try {
-    return process.env.NPM_CONFIG_REGISTRY || '';
+    return (
+      process.env.NPM_CONFIG_REGISTRY || process.env.npm_config_registry || ''
+    );
   } catch {
     return '';
   }
@@ -68,6 +70,8 @@ export async function isPackageVersionPublished(
   version,
   {
     fetchFn = fetch,
+    debug = process.env.NPM_REGISTRY_DEBUG === '1',
+    trace = console.error,
     registryUrl = getNpmRegistryFromEnv() || DEFAULT_NPM_REGISTRY_URL,
   } = {}
 ) {
@@ -76,11 +80,17 @@ export async function isPackageVersionPublished(
   }
 
   const metadataUrl = buildPackageMetadataUrl(packageName, registryUrl);
-  const response = await fetchFn(metadataUrl, {
-    headers: {
-      accept: 'application/json',
-    },
+  // A cached package-wide document can predate the upload by minutes.
+  const url = `${metadataUrl}/${encodeURIComponent(version)}?cache-bust=${Date.now()}`;
+  const response = await fetchFn(url, {
+    signal: globalThis.AbortSignal.timeout(10000),
+    headers: { accept: 'application/json', 'cache-control': 'no-cache' },
   });
+  if (debug) {
+    trace(
+      `[npm-registry] ${packageName}@${version} HTTP ${response.status} age=${response.headers?.get('age') ?? 'unknown'}`
+    );
+  }
 
   if (response.status === 404) {
     return false;
@@ -93,5 +103,10 @@ export async function isPackageVersionPublished(
   }
 
   const metadata = await response.json();
-  return Object.hasOwn(metadata?.versions || {}, version);
+  if (metadata?.name !== packageName || metadata?.version !== version) {
+    throw new Error(
+      `Invalid npm version document for ${packageName}@${version}`
+    );
+  }
+  return true;
 }

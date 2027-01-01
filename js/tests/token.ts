@@ -56,15 +56,10 @@ describe('Token.countTokens', () => {
   });
 
   test('uses BPE tokenizer when available (gpt-tokenizer)', () => {
-    // gpt-tokenizer is installed as a dependency, so this should use real BPE
-    const result = Token.countTokens('Hello world');
-    // With o200k_base, "Hello world" is typically 2 tokens
-    // The precise flag indicates real BPE was used
-    if (result.precise) {
-      // Real BPE: should be a small number of tokens for a short phrase
-      expect(result.count).toBeLessThan(10);
-      expect(result.count).toBeGreaterThan(0);
-    }
+    expect(Token.countTokens('Hello world')).toEqual({
+      count: 2,
+      precise: true,
+    });
   });
 
   test('gives reasonable count for larger text', () => {

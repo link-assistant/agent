@@ -1,0 +1,9 @@
+::error file=.github/workflows/dependency-audit.yml::no 'pipeline-status' job: this workflow has no terminal status gate
+.github/workflows/desktop-release.yml: pipeline-status covers all 5 other job(s).
+.github/workflows/javascript-first-example.yml: pipeline-status covers all 3 other job(s).
+::error file=.github/workflows/javascript-first-gate.yml::no 'pipeline-status' job: this workflow has no terminal status gate
+.github/workflows/links.yml: pipeline-status covers all 1 other job(s).
+.github/workflows/release.yml: pipeline-status covers all 25 other job(s).
+.github/workflows/rerun-infrastructure-failures.yml: pipeline-status covers all 1 other job(s).
+.github/workflows/security.yml: pipeline-status covers all 6 other job(s).
+.github/workflows/workflows.yml: pipeline-status covers all 6 other job(s).
