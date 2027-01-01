@@ -85,10 +85,14 @@ export function historyWindow(
     for (let i = 0; i < messages.length; i++) {
       const next = estimateMessage(messages[i]);
       if (tokens + next >= budget || i - start >= max) {
-        start = i;
-        tokens = 0;
-      }
-      tokens += next;
+        // A completed reply can itself fill the window. The next user
+        // starts fresh, without a dangling assistant from the old turn.
+        const completed =
+          messages[i].info.role === 'assistant' &&
+          messages[i + 1]?.info.role === 'user';
+        start = completed ? i + 1 : i;
+        tokens = completed ? 0 : next;
+      } else tokens += next;
     }
   }
   return {

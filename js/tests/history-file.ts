@@ -65,6 +65,14 @@ test('reset clears the old prefix at the threshold and grows again without resur
   expect(visible(3)).toEqual(messages.slice(2, 3));
   expect(visible(4)).toEqual(messages.slice(2, 4));
   expect(visible(5)).toEqual(messages.slice(4));
+  const turns = [
+    messages[0],
+    message('reply', 'bbbb', 'assistant'),
+    messages[2],
+  ];
+  expect(
+    historyWindow(turns, { ...options, mode: 'reset' }, 20, 0).messages
+  ).toEqual(turns.slice(-1));
 });
 
 test('history requires explicit opt-in and rejects invalid bounds', () => {

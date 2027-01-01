@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { decode, decodeLine, encode } from 'lino-objects-codec';
@@ -75,7 +76,7 @@ async function runGateway({
   schemaFile,
 }: {
   args?: string[];
-  responses: Response[];
+  responses: Array<Response | ((url: URL) => Response)>;
   native?: boolean;
   tools?: boolean;
   continued?: boolean;
@@ -102,10 +103,9 @@ async function runGateway({
       requests.push((await request.json()) as Record<string, any>);
       if (linked && historyURL())
         snapshots.push(await readFile(historyURL(), 'utf8'));
-      return (
-        responses[requests.length - 1] ??
-        new Response('Unexpected request', { status: 400 })
-      );
+      const response = responses[requests.length - 1];
+      if (typeof response === 'function') return response(historyURL());
+      return response ?? new Response('Unexpected request', { status: 400 });
     },
   });
   try {
@@ -752,4 +752,28 @@ test('file history reports provider overflow without requesting a compaction', a
   expect(run.status, run.context).toBe(1);
   expect(run.requests).toHaveLength(1);
   expect(run.history).toContain('ContextOverflowError');
+}, 30000);
+
+test('the read tool can retrieve a request evicted from the live window', async () => {
+  const run = await runGateway({
+    args: [
+      linkHistory,
+      '--conversation-history-max-messages',
+      '1',
+      '--conversation-history-format',
+      'json',
+    ],
+    stdin: 'Remember the word kumquat\nWhat was the word?\n',
+    responses: [
+      replyText('OK'),
+      (url) =>
+        replyTool('read', JSON.stringify({ filePath: fileURLToPath(url) })),
+      replyText('kumquat'),
+    ],
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(JSON.stringify(run.requests[1].messages)).not.toContain('kumquat');
+  const result = run.requests[2].messages.at(-1);
+  expect(result.role).toBe('tool');
+  expect(result.content).toContain('Remember the word kumquat');
 }, 30000);
