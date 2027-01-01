@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { publishCrate } from '../../scripts/publish-to-crates.mjs';
 import { preflight } from '../../scripts/release-preflight.mjs';
 
 const oidc = {
@@ -112,4 +113,108 @@ test('ambiguous exchange and probe failures do not switch credentials', async ()
       false
     );
   }
+});
+
+const rejected = {
+  status: 101,
+  stderr:
+    '    Uploading demo v1.0.0\n\u001b[31merror:\u001b[0m failed to publish demo v1.0.0 to registry at https://crates.io\n\nCaused by:\n  the remote server responded with an error (status 403 Forbidden): Invalid authentication token',
+};
+const success = {
+  status: 0,
+  stdout: 'job-jwt temporary runner-secret ::error::',
+};
+
+function publisher(
+  outcomes,
+  { credentials = env, exchange, visible = true } = {}
+) {
+  const { fetchFn, requests } = registry({ exchange });
+  const uploads = [];
+  const logs = [];
+  const publish = () =>
+    publishCrate({
+      env: credentials,
+      fetchFn,
+      log: (message) => logs.push(message),
+      run(command, args, options) {
+        expect(command).toBe('cargo');
+        expect(args).toEqual(['publish', '--allow-dirty']);
+        expect(options.env.CARGO_TOKEN).toBeUndefined();
+        expect(options.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN).toBeUndefined();
+        uploads.push(options.env.CARGO_REGISTRY_TOKEN);
+        return outcomes.shift();
+      },
+      verify: () => visible,
+      sleepFn: () => {},
+    });
+  return { publish, uploads, logs, requests };
+}
+
+test('Cargo receives only the selected credential, and logs contain no credentials or false annotations', async () => {
+  for (const [options, expected] of [
+    [{ credentials: oidc }, 'temporary'],
+    [{ exchange: response(400, { detail: 'job-jwt' }) }, 'fallback'],
+    [{ credentials: { CARGO_TOKEN: 'legacy' } }, 'legacy'],
+  ]) {
+    const { publish, uploads, logs } = publisher([success], options);
+    expect((await publish()).success).toBe(true);
+    expect(uploads).toEqual([expected]);
+    expect(logs.join('\n')).not.toMatch(
+      /temporary|job-jwt|runner-secret|legacy|::error::/
+    );
+  }
+});
+
+test('a definite Cargo authentication failure permits only one secret fallback', async () => {
+  for (const failure of [
+    rejected,
+    {
+      status: 101,
+      stderr:
+        'error: no token found, please run `cargo login`\nor use environment variable CARGO_REGISTRY_TOKEN',
+    },
+  ]) {
+    const { publish, uploads, requests } = publisher([failure, success]);
+    expect((await publish()).success).toBe(true);
+    expect(uploads).toEqual(['temporary', 'fallback']);
+    expect(requests.at(-1).method).toBe('DELETE');
+  }
+  const both = publisher([rejected, rejected]);
+  await expect(both.publish()).rejects.toThrow('rejected the token fallback');
+  expect(both.uploads).toEqual(['temporary', 'fallback']);
+  const missing = publisher([], { credentials: oidc, exchange: response(403) });
+  await expect(missing.publish()).rejects.toThrow('CARGO_REGISTRY_TOKEN');
+  expect(missing.uploads).toHaveLength(0);
+});
+
+test('no second publish for ambiguous upload, validation, index lag, or version conflict', async () => {
+  for (const stderr of [
+    'error: failed to get a 200 OK response, got 502',
+    'error: timed out after uploading',
+    'error: manifest validation failed',
+    'error: failed to fetch dependency: 401 Unauthorized',
+    rejected.stderr.replace(
+      'Invalid authentication token',
+      'not an owner of crate'
+    ),
+    'error: crate version is already uploaded',
+  ]) {
+    const { publish, uploads, requests } = publisher(
+      [{ status: 101, stderr }],
+      { visible: false }
+    );
+    const result = await publish();
+    expect(result.success).toBe(false);
+    expect(uploads).toEqual(['temporary']);
+    expect(requests.at(-1).method).toBe('DELETE');
+  }
+  const conflict = publisher([
+    { status: 101, stderr: 'crate version is already uploaded' },
+  ]);
+  expect((await conflict.publish()).success).toBe(true);
+  expect(conflict.uploads).toHaveLength(1);
+  const lag = publisher([success], { visible: false });
+  expect((await lag.publish()).publishCommandSucceeded).toBe(true);
+  expect(lag.uploads).toHaveLength(1);
 });

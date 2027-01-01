@@ -12,31 +12,34 @@
  * Unlike `changeset publish`, `cargo publish` reports failure through its exit
  * code reliably, so the exit code is the primary signal and text matching is
  * only used to recognise the "already uploaded" case and to mark
- * authentication errors as non-retryable.
+ * a rejected credential as eligible for fallback.
  */
 
+import { stripVTControlCharacters } from 'node:util';
 import { isAlreadyPublishedError } from './publish-retry.mjs';
 
-/**
- * Failures that will never be fixed by retrying the same command.
- */
-const NON_RETRYABLE_PATTERNS = [
-  '401 unauthorized',
-  '403 forbidden',
-  'no token found',
-  'the remote server responded with an error: unauthorized',
-  'is not an owner of crate',
-  'crate name has already been taken',
-];
-
-/**
- * @param {string} output
- * @returns {boolean}
- */
-export function isNonRetryableCargoFailure(output) {
-  const lowerOutput = String(output || '').toLowerCase();
-  return NON_RETRYABLE_PATTERNS.some((pattern) =>
-    lowerOutput.includes(pattern)
+// Only trust Cargo's direct registry rejection. A dependency download,
+// build diagnostic or arbitrary 403 (e.g. ownership) is insufficient.
+function rejectedCredential(stderr) {
+  const diagnostic = stripVTControlCharacters(stderr || '').trim();
+  if (
+    /(?:^|\n)error: (?:no (?:upload )?token found|token rejected), please run `cargo login(?: --registry crates-io)?`(?:\s+or use environment variable CARGO_REGISTRY_TOKEN)?$/.test(
+      diagnostic
+    )
+  ) {
+    return true;
+  }
+  const cause = diagnostic.match(
+    /(?:^|\n)error: failed to publish [^\n]+ to registry at [^\n]+\n\s*Caused by:\s+the remote server responded with an error \(status (401 Unauthorized|403 Forbidden)\): ([^\n]+)$/i
+  );
+  if (!cause) {
+    return false;
+  }
+  return (
+    cause[1].startsWith('401') ||
+    /^(?:Invalid authentication token|The provided access token is not valid for crate `[^\n`]+`)$/i.test(
+      cause[2]
+    )
   );
 }
 
@@ -46,7 +49,7 @@ export function isNonRetryableCargoFailure(output) {
  * @param {number} result.code - Process exit code
  * @param {string} [result.stdout]
  * @param {string} [result.stderr]
- * @returns {{success: boolean, error: Error|null, output: string}}
+ * @returns {{success: boolean, error: Error|null, output: string, authRejected?: boolean}}
  */
 export function classifyCargoPublish({ code, stdout = '', stderr = '' }) {
   const output = `${stdout}\n${stderr}`;
@@ -63,8 +66,11 @@ export function classifyCargoPublish({ code, stdout = '', stderr = '' }) {
   }
 
   const error = new Error(`cargo publish exited with code ${code}`);
-  if (isNonRetryableCargoFailure(output)) {
-    error.nonRetryable = true;
-  }
-  return { success: false, error, output };
+  error.nonRetryable = true;
+  return {
+    success: false,
+    error,
+    output,
+    authRejected: rejectedCredential(stderr),
+  };
 }
