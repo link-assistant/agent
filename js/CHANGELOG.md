@@ -1,5 +1,11 @@
 # @link-assistant/agent
 
+## 0.32.2
+
+### Patch Changes
+
+- a128330: Update the shared release scripts to verify crates.io trusted publishing and handle authentication fallback safely.
+
 ## 0.32.1
 
 ### Patch Changes
