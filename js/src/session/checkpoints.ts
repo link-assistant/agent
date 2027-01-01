@@ -30,7 +30,7 @@ export function checkpointState(messages: MessageV2.WithParts[]) {
       info.error
     )
       continue;
-    if (config.experimentalConversationSummary && info.conversationSummary)
+    if (config.enableConversationSummary && info.conversationSummary)
       overview = info.conversationSummary;
     if (!config.saveCompactionCheckpoints || !info.checkpoint) continue;
     const summary = summaryText(parts);

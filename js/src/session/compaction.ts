@@ -456,10 +456,7 @@ export namespace SessionCompaction {
     }
     if (result !== 'continue' || processor.message.error || input.abort.aborted)
       return 'stop';
-    if (
-      config.saveCompactionCheckpoints ||
-      config.experimentalConversationSummary
-    ) {
+    if (config.saveCompactionCheckpoints || config.enableConversationSummary) {
       const summary = summaryText(await MessageV2.parts(msg.id));
       if (!summary || processor.message.finish !== 'stop') {
         processor.message.error = new NamedError.Unknown({
@@ -476,7 +473,7 @@ export namespace SessionCompaction {
         processor.message.checkpoint = true;
         await Session.updateMessage(processor.message);
       }
-      if (config.experimentalConversationSummary) {
+      if (config.enableConversationSummary) {
         processor.message.conversationSummary = await updateOverview({
           model,
           sessionID: input.sessionID,

@@ -36,7 +36,7 @@ const dryRunOption = sharedOption('dry-run');
 export interface AgentConfig {
   history?: HistoryOptions;
   saveCompactionCheckpoints?: boolean;
-  experimentalConversationSummary?: boolean;
+  enableConversationSummary?: boolean;
   verbose: boolean;
   dryRun: boolean;
   generateTitle: boolean;

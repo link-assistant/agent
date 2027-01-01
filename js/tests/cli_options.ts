@@ -46,12 +46,18 @@ async function parseRunOptions(
 }
 
 describe('cli_options', () => {
+  test('conversation summary is marked experimental in help only', async () => {
+    const help = await buildRunOptions(yargs([])).wrap(null).getHelp();
+    expect(help).toMatch(/--conversation-summary\s+Experimental\./);
+    expect(help).not.toMatch(/--[\w-]*experimental/i);
+  });
+
   test('all 16 explicit combinations of file history, compaction, checkpoints and overview are independent', async () => {
     const switches = [
       'conversation-history-as-a-file-link',
       'auto-compaction',
       'save-compaction-checkpoints',
-      'experimental-conversation-summary',
+      'conversation-summary',
     ];
     for (let mask = 0; mask < 16; mask++) {
       const flags = switches.map((_, i) => Boolean(mask & (1 << i)));

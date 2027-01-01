@@ -306,21 +306,21 @@ File-linked history skips per-turn AI summaries and tool-output pruning. It cann
 
 ### Compaction checkpoints
 
-Use any combination of these four switches. Repeat the ones you want when you resume.
+File links, compaction before rolling, checkpoint indexes and the experimental running summary are all opt-in. Use any combination of these four switches. Repeat the ones you want when you resume.
 
 | Switch                                  | Default                                                               | Effect                                                                                                                                                                                                                                                    |
 | --------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--conversation-history-as-a-file-link` | Off                                                                   | Link the entire transcript and bound the working window.                                                                                                                                                                                                  |
 | `--auto-compaction`                     | Off with a file link, on otherwise unless disabled by the environment | Summarize on context pressure or provider overflow. With a link, also summarize before continuous or reset rolling would drop messages. Use `--no-auto-compaction` to turn it off. An explicit flag overrides `LINK_ASSISTANT_AGENT_DISABLE_AUTOCOMPACT`. |
 | `--save-compaction-checkpoints`         | Off                                                                   | Mark successful compaction summaries in the conversation and link a private index for reading individual checkpoints.                                                                                                                                     |
-| `--experimental-conversation-summary`   | Off                                                                   | After each successful compaction, ask the compaction model to combine the new checkpoint with the previous overview. Include the updated overview as historical context on subsequent requests.                                                           |
+| `--conversation-summary`                | Off                                                                   | **Experimental.** After each successful compaction, ask the compaction model to combine the new checkpoint with the previous overview. Include the updated overview as historical context on subsequent requests.                                         |
 
 ```bash
 # Combine all four. Set a small message cap to exercise the first checkpoint.
 printf 'Remember the word elm.\nWhat was the word?\n' | agent \
   --no-auto-merge-queued-messages --conversation-history-as-a-file-link \
   --conversation-history-max-messages 1 --auto-compaction \
-  --save-compaction-checkpoints --experimental-conversation-summary
+  --save-compaction-checkpoints --conversation-summary
 
 # Read an older checkpoint without generating another or linking the transcript.
 agent --continue --no-fork --no-auto-compaction --save-compaction-checkpoints \
@@ -346,7 +346,7 @@ Options:
   --conversation-history-as-a-file-link   Enable file-linked history (default off)
   --auto-compaction                       Compact before rolling or on overflow
   --save-compaction-checkpoints           Save and link a checkpoint index
-  --experimental-conversation-summary     Refresh the overview at each checkpoint
+  --conversation-summary                  Refresh the overview at each checkpoint (experimental)
   --conversation-history-mode             continuous (default) or reset
   --conversation-history-context-percent  Input target above 0 and up to 100 (default 75)
   --conversation-history-min-messages     Positive continuous minimum (default 1)

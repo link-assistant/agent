@@ -783,7 +783,7 @@ test('the read tool can retrieve a request evicted from the live window', async 
 }, 30000);
 
 const saveCheckpoints = '--save-compaction-checkpoints';
-const runningSummary = '--experimental-conversation-summary';
+const runningSummary = '--conversation-summary';
 const autoCompact = '--auto-compaction';
 const same = ['--compaction-models', '(same)'];
 
@@ -923,6 +923,20 @@ test('linked reset can compact before dropping a turn without opting into either
   expect(JSON.stringify(run.requests[2].messages)).toContain('short recap');
   expect(run.history).not.toContain('"checkpoint":');
   expect(run.history).not.toContain('conversationSummary');
+}, 30000);
+
+test('default overflow recovery adds no history link, checkpoint index or overview request', async () => {
+  const run = await runGateway({
+    args: same,
+    responses: [contextError(), replyText('ordinary recap'), replyText('done')],
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(run.requests).toHaveLength(3);
+  const prompt = JSON.stringify(run.requests[2].messages);
+  expect(prompt).toContain('ordinary recap');
+  expect(prompt).not.toContain('file://');
+  expect(prompt).not.toContain('.checkpoints.jsonl');
+  expect(prompt).not.toContain('Conversation summary through');
 }, 30000);
 
 test('provider overflow generates a running summary without requiring a transcript or checkpoint index', async () => {

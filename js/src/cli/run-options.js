@@ -254,11 +254,11 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
         description:
           'Mark successful compactions in the conversation and link a private checkpoint index for selective recall.',
       })
-      .option('experimental-conversation-summary', {
+      .option('conversation-summary', {
         type: 'boolean',
         default: false,
         description:
-          'Update a running conversation summary after each successful compaction using one extra model call.',
+          'Experimental. Update a running conversation summary after each successful compaction using one extra model call.',
       })
       .option('conversation-history-mode', {
         type: 'string',

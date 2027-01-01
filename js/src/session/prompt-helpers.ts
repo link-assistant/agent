@@ -758,16 +758,9 @@ export function estimateInputTokens(msgs: MessageV2.WithParts[]) {
 }
 
 export async function loadConversation(sessionID: string) {
-  const {
-    history,
-    saveCompactionCheckpoints,
-    experimentalConversationSummary,
-  } = config;
-  if (
-    !history &&
-    !saveCompactionCheckpoints &&
-    !experimentalConversationSummary
-  )
+  const { history, saveCompactionCheckpoints, enableConversationSummary } =
+    config;
+  if (!history && !saveCompactionCheckpoints && !enableConversationSummary)
     return {
       messages: await MessageV2.filterCompacted(MessageV2.stream(sessionID)),
     };

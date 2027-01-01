@@ -718,8 +718,7 @@ async function main() {
               : !argv['auto-compaction'];
           config.saveCompactionCheckpoints =
             argv['save-compaction-checkpoints'];
-          config.experimentalConversationSummary =
-            argv['experimental-conversation-summary'];
+          config.enableConversationSummary = argv['conversation-summary'];
           argv.structuredOutput = await readOutputSchema(
             argv['json-schema'],
             argv['lino-schema']

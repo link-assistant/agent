@@ -13,6 +13,13 @@ policies, the six transcript projections and the separate CLI transport.
 This work follows that implementation in the Bun CLI. The Rust scaffold
 parses compaction model settings but has no corresponding inference loop.
 
+[Follow-up feedback](https://github.com/link-assistant/agent/pull/368#issuecomment-8279547881)
+requires every behavior added by issues 363 and 365 to be opt-in. The
+experimental status belongs in documentation and help. Use
+`--conversation-summary` as the option name. Without these switches the
+existing overflow recovery still runs, with no file link, checkpoint index
+or running overview. With just the file link, rolling still skips compaction.
+
 At e434f9f, requesting a file link caused the CLI to skip parsing the
 compaction cascade. The prompt loop then read the entire session, bypassed
 pending compaction tasks and skipped the token pressure check. The processor
@@ -75,6 +82,7 @@ loopback requests and simulated provider responses.
 | Save checkpoints in the conversation for quick recall of any one | Mark only successful, complete, nonempty summaries when opted in. Link the numbered private JSONL index even without full history. | The read tool retrieves checkpoint 1 after checkpoint 2 and excludes checkpoint 2. `provider-session-id.ts` checks resume, regenerated IDs and independent forks. `history-file.ts` checks private writes, formats, projections and cleanup. |
 | Experimentally update the entire conversation summary only after checkpoints | Await one overview call per successful compaction, including the first, independently of index creation. Store the result on that summary. Reuse the latest successful result as historical context. | `structured-output.ts` checks two updates, previous plus newest inputs, no extra calls on ordinary turns, overview alone, unsuccessful compaction, incomplete output and recovery after a failed overview. |
 | Make all configurations possible | Four independent booleans with explicit negation. Keep the previous default for each link setting. Existing data can be recalled with auto-compaction off. | `cli_options.ts` parses all 16 explicit configurations. Gateway tests include link alone, link plus auto, neither file, index alone, overview alone, both opt-ins with auto off, and all enabled. The [CLI guide](../../../../../../js/README.md#compaction-checkpoints) lists defaults and examples. |
+| Keep the new features off by default and flag experimental status in help | Use `--conversation-summary` for the experimental overview. Leave standalone compaction unchanged. | `cli_options.ts` checks the help text and defaults. `structured-output.ts` exercises provider overflow with all four switches omitted. |
 | Collect data, evaluate libraries, plan and deliver together | Keep issue text, online evidence, this matrix, guide, code, automated tests and minor changeset in PR 368. | Reproduction and results below. |
 
 ## Reproduction and observations
@@ -91,8 +99,8 @@ MODELS_DEV_API_JSON="$PWD/../docs/case-studies/issue-72/models-dev-api.json" \
 The reset regression uses two inputs and a one-message cap. Against the
 base source it observed two provider calls instead of three. With the
 change it observes the first answer, compaction and final answer. The
-third request contains the recap. The full focused run passed 184 tests
-and 557 assertions. A first run without the local catalogue hit the
+third request contains the recap. The full focused run passed 186 tests
+and 565 assertions. A first run without the local catalogue hit the
 five-second test deadline in the existing cascade logging test. Supplying
 the checked-in catalogue removed the network dependency and the isolated
 test passed in under one second.
