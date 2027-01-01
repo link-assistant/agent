@@ -100,7 +100,7 @@
     "google-auth-library": "^11.4.1",
     "gpt-tokenizer": "^4.1.2",
     "gray-matter": "^4.0.3",
-    "hono": "^5.0.7",
+    "hono": "^5.0.8",
     "hono-openapi": "^1.7.0",
     "ignore": "^7.0.19",
     "jsonc-parser": "^3.3.1",

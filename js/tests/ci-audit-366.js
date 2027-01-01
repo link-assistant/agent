@@ -144,10 +144,10 @@ test('the registry probe checks the exact version and omits the private registry
   }
 });
 
-test('both lockfiles resolve the same direct glob, ignore and minimatch versions', () => {
+test('both lockfiles resolve the same direct glob, hono, ignore and minimatch versions', () => {
   const npm = JSON.parse(read('js/package-lock.json')).packages;
   const bun = read('js/bun.lock');
-  for (const dep of ['glob', 'ignore', 'minimatch']) {
+  for (const dep of ['glob', 'hono', 'ignore', 'minimatch']) {
     const resolved = npm[`node_modules/${dep}`].version;
     expect(bun).toContain(`["${dep}@${resolved}"`);
   }
