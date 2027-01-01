@@ -16,6 +16,7 @@ import { Log } from './util/log.ts';
 import { parseModelConfig } from './cli/model-config.js';
 import { formatEventLine, setLinoOutput } from './cli/event-format.ts';
 import { buildRunOptions } from './cli/run-options.js';
+import { historyOptions } from './session/history-window.ts';
 import { readOutputSchema } from './cli/output-schema.ts';
 // Bus is used via createBusEventSubscription in event-handler.js
 import { Session } from './session/index.ts';
@@ -710,6 +711,7 @@ async function main() {
         describe: 'Run agent in interactive or stdin mode (default)',
         builder: buildRunOptions,
         handler: async (argv) => {
+          config.history = historyOptions(argv);
           argv.structuredOutput = await readOutputSchema(
             argv['json-schema'],
             argv['lino-schema']

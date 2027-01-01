@@ -1,3 +1,8 @@
+import { Instance } from '../project/instance';
+import { Token } from '../util/token';
+import { Global } from '../global';
+import { historyLink, writeHistory } from './history-file';
+import { historyWindow, type HistoryOptions } from './history-window';
 import { traceStream } from '../cli/stream-trace';
 import { Log } from '../util/log';
 import path from 'path';
@@ -697,4 +702,150 @@ export async function ensureTitle(input: {
         model: small.info?.id ?? small.modelID,
       }));
     });
+}
+
+export async function compactionContextLimit(lastUser: MessageV2.User) {
+  // Resolve compaction model context limit for overflow detection (#219)
+  let compactionModelContextLimit: number | undefined;
+  const compactionModelConfig = lastUser.compactionModel;
+  if (compactionModelConfig && !compactionModelConfig.useSameModel) {
+    try {
+      const compactionModelResolved = await Provider.getModel(
+        compactionModelConfig.providerID,
+        compactionModelConfig.modelID
+      );
+      compactionModelContextLimit =
+        compactionModelResolved.info?.limit?.context;
+    } catch {
+      // If compaction model can't be resolved, fall back to default safety margin
+      log.info(() => ({
+        message:
+          'could not resolve compaction model for context limit — using default safety margin',
+        compactionProviderID: compactionModelConfig.providerID,
+        compactionModelID: compactionModelConfig.modelID,
+      }));
+    }
+  }
+
+  return compactionModelContextLimit;
+}
+
+export function estimateInputTokens(msgs: MessageV2.WithParts[]) {
+  // Count input tokens from message content as fallback for providers
+  // that return 0 token counts (e.g., Nvidia/nemotron via OpenCode).
+  // Uses real BPE tokenization (gpt-tokenizer) when available, falls back
+  // to character-based heuristic (~4 chars/token) for unknown tokenizers.
+  // @see https://github.com/link-assistant/agent/issues/249
+  const messageContent = msgs
+    .map((m) =>
+      m.parts
+        .map((p) => {
+          if (p.type === 'text') return p.text;
+          if (
+            p.type === 'tool' &&
+            p.state.status === 'completed' &&
+            !p.state.time.compacted
+          )
+            return p.state.output;
+          return '';
+        })
+        .join('')
+    )
+    .join('');
+
+  return Token.countTokens(messageContent).count;
+}
+
+export async function saveHistory(
+  sessionID: string,
+  msgs: MessageV2.WithParts[],
+  options: HistoryOptions
+) {
+  try {
+    return await writeHistory(
+      path.join(Global.Path.data, 'history'),
+      sessionID,
+      Instance.directory,
+      msgs,
+      options
+    );
+  } catch (cause) {
+    const error = new Error(
+      `Failed to write conversation history: ${cause instanceof Error ? cause.message : String(cause)}`,
+      { cause }
+    );
+    await Bus.publish(Session.Event.Error, {
+      sessionID,
+      error: new NamedError.Unknown({ message: error.message }).toObject(),
+    });
+    throw error;
+  }
+}
+
+export function prepareHistory(input: {
+  options: HistoryOptions;
+  file: string;
+  msgs: MessageV2.WithParts[];
+  system: string[];
+  tools: Record<string, AITool>;
+  context?: number;
+  providerID: string;
+}) {
+  const { options, file, msgs, system, tools, context, providerID } = input;
+  // Preserve Anthropic's required first line and the two cacheable system
+  // blocks. The reference never includes a changing count or timestamp.
+  const link = historyLink(file);
+  if (providerID.includes('anthropic') && system.length)
+    system[0] += '\n' + link;
+  else if (system.length) system[0] = link + '\n' + system[0];
+  else system.push(link);
+  const fixedTokens =
+    Token.estimate(system.join('\n')) + Token.estimate(JSON.stringify(tools));
+  const window = historyWindow(msgs, options, context, fixedTokens);
+  log.info(() => ({
+    message: 'conversation history window',
+    file,
+    mode: options.mode,
+    total: msgs.length,
+    retained: window.messages.length,
+    estimatedInputTokens: window.estimatedInputTokens,
+    context,
+  }));
+  return window;
+}
+
+export async function requestMessages(
+  msgs: MessageV2.WithParts[],
+  model: { providerID: string; modelID: string }
+) {
+  // Pre-convert messages to ModelMessage format (async in AI SDK 6.0+)
+  const modelMessages = await MessageV2.toModelMessage(
+    msgs.filter((m) => {
+      if (m.info.role !== 'assistant' || m.info.error === undefined) {
+        return true;
+      }
+      if (
+        MessageV2.AbortedError.isInstance(m.info.error) &&
+        m.parts.some(
+          (part) => part.type !== 'step-start' && part.type !== 'reasoning'
+        )
+      ) {
+        return true;
+      }
+
+      return false;
+    }),
+    model
+  );
+  // Defensive check: ensure modelMessages is iterable (AI SDK 6.0.1 compatibility fix)
+  const safeModelMessages = Array.isArray(modelMessages) ? modelMessages : [];
+
+  if (config.history && safeModelMessages[0]?.role === 'assistant') {
+    safeModelMessages.unshift({
+      role: 'user',
+      content: 'Continue the latest request in the linked history.',
+    });
+  }
+
+  return safeModelMessages;
 }

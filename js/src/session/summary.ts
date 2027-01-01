@@ -102,7 +102,7 @@ export namespace SessionSummary {
 
     // Skip AI-powered summarization if disabled
     // See: https://github.com/link-assistant/agent/issues/217
-    if (!config.summarizeSession) {
+    if (config.history || !config.summarizeSession) {
       log.info(() => ({
         message: 'session summarization disabled',
         hint: 'Enable with --summarize-session flag (enabled by default) or AGENT_SUMMARIZE_SESSION=true',
