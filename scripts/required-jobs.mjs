@@ -32,7 +32,10 @@ export function requiredJobs(needs, env) {
   if (changed === 'false') {
     return jobs;
   }
-  jobs.push('release-preflight', 'lint', 'test');
+  if (js || (main && ['push', 'workflow_dispatch'].includes(event))) {
+    jobs.push('release-preflight');
+  }
+  jobs.push('lint', 'test');
   if (env.DRAFT_CHECK !== 'true') {
     jobs.push(...(js ? ['verbose-integration', 'package-install'] : ['build']));
   }
@@ -43,11 +46,7 @@ export function requiredJobs(needs, env) {
     if (js && env.RELEASE_MODE === 'changeset-pr') {
       jobs.push('changeset-pr');
     }
-    if (
-      main &&
-      env.RELEASE_MODE !== 'checks' &&
-      (!js || env.RELEASE_MODE === 'instant')
-    ) {
+    if (main && env.RELEASE_MODE === (js ? 'instant' : 'release')) {
       jobs.push(js ? 'instant-release' : 'manual-release');
     }
   }

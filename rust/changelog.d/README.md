@@ -144,3 +144,20 @@ This ensures that breaking changes are never missed, even when combined with sma
 ## Default Behavior
 
 If a fragment doesn't include a bump type in the frontmatter, it defaults to `patch`.
+
+## Verify crates.io credentials without releasing
+
+Run the Rust CI/CD Pipeline on `main` with `release_mode=checks` (for example,
+`gh workflow run rust.yml --ref main -f release_mode=checks`). The Release
+Credential Preflight job requests a GitHub OIDC token for crates.io, exchanges
+it and probes publish scope with metadata only. It omits the archive and
+revokes the temporary credential. The job reports `trusted publishing (OIDC)`
+or `token fallback`. Neither release job runs in checks mode. Pull requests
+and other branches skip this privileged probe.
+
+Configure the crate's trusted publisher for `link-assistant/agent`, workflow
+`rust.yml`, with no environment. No repository variable is required. If the
+credential is missing or rejected, the workflow uses `CARGO_REGISTRY_TOKEN`
+or, if unset, `CARGO_TOKEN`. Only a definite credential rejection can trigger
+a second upload attempt. For ambiguous upload failures, check the published
+version on crates.io before rerunning a release.

@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [0.11.5] - 2027-01-01
+
+### Fixed
+
+- Rust releases now try crates.io trusted publishing first and fall back to a token only for missing or rejected credentials. The checks workflow can verify authentication without publishing.
+
 ## [0.11.4] - 2026-12-31
 
 ### Fixed
