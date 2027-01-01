@@ -4,6 +4,15 @@
 set -euo pipefail
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
+# Run today's scripts against the historical manifest even if main has
+# published another release since the failure.
+target=e434f9f8a088068a0d2b6d41dca25463a6434a2a
+git_dir=$(git rev-parse --absolute-git-dir)
+mkdir -p "$scratch/replay/js" "$scratch/replay/scripts"
+git show "$target:js/package.json" > "$scratch/replay/js/package.json"
+git show "$target:js/CHANGELOG.md" > "$scratch/replay/js/CHANGELOG.md"
+cp scripts/*.mjs "$scratch/replay/scripts/"
+ln -s "$PWD/js/node_modules" "$scratch/replay/js/node_modules"
 cat > "$scratch/gh" <<'JS'
 #!/usr/bin/env node
 const fs = require('node:fs');
@@ -32,8 +41,9 @@ globalThis.fetch = async () => Response.json({name: '@link-assistant/agent', ver
 JS
 replay_recovery() {
   env -i HOME="$scratch" PATH="$scratch:$PATH" GITHUB_REPOSITORY=fixture/agent \
-    GITHUB_SHA="$(git rev-parse HEAD)" RECEIPT="$scratch/release.json" DROP_PATCH="$1" \
-    node --import "$scratch/npm.mjs" scripts/recover-js-release.mjs
+    GIT_DIR="$git_dir" GIT_WORK_TREE="$scratch/replay" GITHUB_SHA="$(git rev-parse HEAD)" \
+    RECEIPT="$scratch/release.json" DROP_PATCH="$1" \
+    node --import "$scratch/npm.mjs" "$scratch/replay/scripts/recover-js-release.mjs"
 }
 if replay_recovery 1; then
   echo 'Recovery succeeded despite a missing footer.' >&2
