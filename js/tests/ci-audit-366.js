@@ -1,3 +1,4 @@
+import { checkStoredAnalysis } from '../../scripts/check-stored-analysis.mjs';
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
@@ -186,4 +187,31 @@ test('summaries cannot infer release completion from skipped or cancelled format
       })
     ).toContain('incomplete');
   }
+});
+
+test('CodeQL requires the same upload and merge commit on every page', async () => {
+  const valid = { sarif_id: 'upload', commit_sha: 'merge', error: '' };
+  const check = (request) =>
+    checkStoredAnalysis(request, 'org/repo', 'upload', 'merge');
+  await check(async () => [valid]);
+  for (const rows of [
+    [],
+    [{}],
+    [{ ...valid, sarif_id: 'other' }],
+    [{ ...valid, commit_sha: 'base' }],
+  ]) {
+    await expect(check(async () => rows)).rejects.toThrow();
+  }
+  await expect(
+    check(async (method, path) => {
+      expect(method).toBe('GET');
+      expect(path).toContain('sarif_id=upload');
+      return path.endsWith('page=1')
+        ? Array(100).fill(valid)
+        : [{ ...valid, error: 'processing failed' }];
+    })
+  ).rejects.toThrow('processing failed');
+  expect(read('.github/workflows/security.yml')).toContain(
+    'steps.analyze.outputs.sarif-id'
+  );
 });
