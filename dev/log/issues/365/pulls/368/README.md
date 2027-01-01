@@ -74,7 +74,7 @@ loopback requests and simulated provider responses.
 | Combine the full link and auto-compaction | Resolve the link and auto-compaction separately. Export all stored messages before filtering. Trigger before rolling, on token pressure or on provider overflow. Continue skipping tool pruning with a link. | `structured-output.ts` covers continuous and reset, custom system text, a distinct compaction model, original input replay, the latest summary and the full file. `compaction-model.ts` and `session-reliability.ts` cover token and overflow paths. |
 | Save checkpoints in the conversation for quick recall of any one | Mark only successful, complete, nonempty summaries when opted in. Link the numbered private JSONL index even without full history. | The read tool retrieves checkpoint 1 after checkpoint 2 and excludes checkpoint 2. `provider-session-id.ts` checks resume, regenerated IDs and independent forks. `history-file.ts` checks private writes, formats, projections and cleanup. |
 | Experimentally update the entire conversation summary only after checkpoints | Await one overview call per successful compaction, including the first, independently of index creation. Store the result on that summary. Reuse the latest successful result as historical context. | `structured-output.ts` checks two updates, previous plus newest inputs, no extra calls on ordinary turns, overview alone, unsuccessful compaction, incomplete output and recovery after a failed overview. |
-| Make all configurations possible | Four independent booleans with explicit negation. Keep the previous default for each link setting. Existing data can be recalled with auto-compaction off. | Tests include link alone, link plus auto, neither file, index alone, overview alone, both opt-ins with auto off, and all enabled. The [CLI guide](../../../../../../js/README.md#compaction-checkpoints) lists defaults and examples. |
+| Make all configurations possible | Four independent booleans with explicit negation. Keep the previous default for each link setting. Existing data can be recalled with auto-compaction off. | `cli_options.ts` parses all 16 explicit configurations. Gateway tests include link alone, link plus auto, neither file, index alone, overview alone, both opt-ins with auto off, and all enabled. The [CLI guide](../../../../../../js/README.md#compaction-checkpoints) lists defaults and examples. |
 | Collect data, evaluate libraries, plan and deliver together | Keep issue text, online evidence, this matrix, guide, code, automated tests and minor changeset in PR 368. | Reproduction and results below. |
 
 ## Reproduction and observations
@@ -91,8 +91,8 @@ MODELS_DEV_API_JSON="$PWD/../docs/case-studies/issue-72/models-dev-api.json" \
 The reset regression uses two inputs and a one-message cap. Against the
 base source it observed two provider calls instead of three. With the
 change it observes the first answer, compaction and final answer. The
-third request contains the recap. The full focused run passed 182 tests
-and 533 assertions. A first run without the local catalogue hit the
+third request contains the recap. The full focused run passed 184 tests
+and 557 assertions. A first run without the local catalogue hit the
 five-second test deadline in the existing cascade logging test. Supplying
 the checked-in catalogue removed the network dependency and the isolated
 test passed in under one second.

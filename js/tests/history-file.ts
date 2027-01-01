@@ -7,6 +7,7 @@ import {
   historyRecords,
   removeHistory,
   writeHistory,
+  writeCheckpoints,
 } from '../src/session/history-file';
 import {
   historyOptions,
@@ -196,6 +197,30 @@ test('private snapshots replace previous records, round trip every encoding and 
     await removeHistory(dir, sessionID);
     expect(await readdir(dir)).toHaveLength(1);
     expect(JSON.parse(await readFile(other, 'utf8'))).toEqual(large);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('reverting past the last saved checkpoint clears only this session’s index', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'checkpoints-'));
+  try {
+    const records = [
+      { number: 1, messageID: 'msg_1', created: 1, summary: 'one\ntwo' },
+    ];
+    const file = await writeCheckpoints(dir, sessionID, records);
+    const other = await writeCheckpoints(dir, 'ses_other', records);
+    expect(JSON.parse(await readFile(file!, 'utf8'))).toEqual(records[0]);
+    if (process.platform !== 'win32')
+      expect((await stat(file!)).mode & 0o777).toBe(0o600);
+    await expect(writeCheckpoints(dir, 'ses/../../bad', [])).rejects.toThrow(
+      'Invalid'
+    );
+    expect(await writeCheckpoints(dir, sessionID, [])).toBeUndefined();
+    expect(await Bun.file(file!).exists()).toBe(false);
+    expect(await Bun.file(other!).exists()).toBe(true);
+    await removeHistory(dir, 'ses_other');
+    expect(await readdir(dir)).toEqual([]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

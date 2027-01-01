@@ -229,7 +229,24 @@ export async function writeCheckpoints(
   sessionID: string,
   records: object[]
 ) {
+  // Reverting past the first checkpoint must also clear the old snapshot.
+  if (!records.length) {
+    const file = historyPath(directory, sessionID, 'checkpoints', 'jsonl');
+    await rm(file, { force: true });
+    return;
+  }
   return writeRecords(directory, sessionID, 'checkpoints', 'jsonl', records);
+}
+
+function historyPath(
+  directory: string,
+  sessionID: string,
+  standard: string,
+  format: HistoryFile['format']
+) {
+  if (!/^ses[a-zA-Z0-9_-]+$/.test(sessionID))
+    throw new Error('Invalid history session ID');
+  return path.join(directory, `${sessionID}.${standard}.${format}`);
 }
 
 async function writeRecords(
@@ -239,9 +256,7 @@ async function writeRecords(
   format: HistoryFile['format'],
   records: Iterable<object>
 ) {
-  if (!/^ses[a-zA-Z0-9_-]+$/.test(sessionID))
-    throw new Error('Invalid history session ID');
-  const file = path.join(directory, `${sessionID}.${standard}.${format}`);
+  const file = historyPath(directory, sessionID, standard, format);
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const temp = file + '.' + randomUUID();
   const handle = await open(temp, 'wx', 0o600);

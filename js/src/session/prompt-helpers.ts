@@ -784,10 +784,9 @@ export async function loadConversation(sessionID: string) {
         all,
         history
       ));
-    const index =
-      saveCompactionCheckpoints && records.length
-        ? await writeCheckpoints(directory, sessionID, records)
-        : undefined;
+    const index = saveCompactionCheckpoints
+      ? await writeCheckpoints(directory, sessionID, records)
+      : undefined;
     const links = [
       file && historyLink(file),
       index &&

@@ -61,6 +61,7 @@ export async function updateOverview(input: {
       model: model.language,
       headers: model.info.headers,
       maxRetries: 0,
+      timeout: { stepMs: config.streamStepTimeoutMs },
       abortSignal: input.abort,
       ...completionSettings({
         model,
