@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CratesAuthError, withCratesCredential } from './crates-auth.mjs';
 import { parseCrateInfo } from './rust-package-info.mjs';
 
 export async function preflight(target, env = process.env, fetchFn = fetch) {
@@ -71,14 +72,6 @@ export async function preflight(target, env = process.env, fetchFn = fetch) {
     if (target !== 'crates') {
       throw new Error('unknown target');
     }
-    const token = env.CARGO_REGISTRY_TOKEN || env.CARGO_TOKEN;
-    if (!token) {
-      return {
-        verdict: 'denied',
-        message:
-          'Configure crates.io trusted publishing for rust.yml or a CARGO_REGISTRY_TOKEN/CARGO_TOKEN secret with publish scope.',
-      };
-    }
     const { name } = parseCrateInfo(
       readFileSync(
         new globalThis.URL('../rust/Cargo.toml', import.meta.url),
@@ -91,33 +84,44 @@ export async function preflight(target, env = process.env, fetchFn = fetch) {
     const body = Buffer.alloc(4 + metadata.length);
     body.writeUInt32LE(metadata.length);
     metadata.copy(body, 4);
-    const response = await request('https://crates.io/api/v1/crates/new', {
-      method: 'PUT',
-      body,
-      headers: {
-        authorization: token,
-        'content-type': 'application/octet-stream',
-        'user-agent': 'link-assistant-agent-release-preflight',
-      },
-    });
-    if (response.status === 400) {
-      const result = await response.json();
-      if (
-        result.errors?.length === 1 &&
-        result.errors[0].detail === 'invalid tarball length'
-      ) {
+    const { verdict, message, source } = await withCratesCredential(
+      async (token) => {
+        const response = await request('https://crates.io/api/v1/crates/new', {
+          method: 'PUT',
+          redirect: 'error',
+          body,
+          headers: {
+            authorization: token,
+            'content-type': 'application/octet-stream',
+            'user-agent': 'link-assistant-agent-release-preflight',
+          },
+        });
+        if (response.status === 400) {
+          const result = await response.json();
+          if (
+            result.errors?.length === 1 &&
+            result.errors[0].detail === 'invalid tarball length'
+          ) {
+            return {
+              verdict: 'verified',
+              message:
+                'crates.io publish credential and scope accepted; archive omitted. Ownership is checked by cargo publish.',
+            };
+          }
+        }
         return {
-          verdict: 'verified',
-          message:
-            'crates.io publish credential and scope accepted; archive omitted. Ownership is checked by cargo publish.',
+          authRejected: [401, 403].includes(response.status),
+          verdict: 'unknown',
+          message: `crates.io publish probe returned HTTP ${response.status}; check token publish scope and crate ownership.`,
         };
-      }
+      },
+      { env, fetchFn }
+    );
+    return { verdict, message: `${source}: ${message}` };
+  } catch (error) {
+    if (error instanceof CratesAuthError) {
+      return { verdict: 'denied', message: error.message };
     }
-    return {
-      verdict: [401, 403].includes(response.status) ? 'denied' : 'unknown',
-      message: `crates.io publish probe returned HTTP ${response.status}; check token publish scope and crate ownership.`,
-    };
-  } catch {
     // Do not echo remote bodies or exceptions: either can include credentials.
     return {
       verdict: 'unknown',

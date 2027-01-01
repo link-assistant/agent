@@ -26,10 +26,7 @@ import {
   isPackageVersionPublished,
   normalizeRegistryUrl,
 } from '../../scripts/npm-registry.mjs';
-import {
-  classifyCargoPublish,
-  isNonRetryableCargoFailure,
-} from '../../scripts/cargo-publish-result.mjs';
+import { classifyCargoPublish } from '../../scripts/cargo-publish-result.mjs';
 import {
   buildCrateVersionUrl,
   isCrateVersionPublished,
@@ -658,17 +655,18 @@ describe('cargo publish classification', () => {
 
     expect(result.success).toBe(false);
     expect(result.error.nonRetryable).toBe(true);
-    expect(isNonRetryableCargoFailure(result.output)).toBe(true);
+    expect(result.authRejected).toBe(false);
   });
 
-  test('retries an ordinary non-zero exit', () => {
+  test('never retries an ambiguous registry failure', () => {
     const result = classifyCargoPublish({
       code: 101,
       stderr: 'error: failed to get a 200 OK response, got 502',
     });
 
     expect(result.success).toBe(false);
-    expect(result.error.nonRetryable).toBeUndefined();
+    expect(result.error.nonRetryable).toBe(true);
+    expect(result.authRejected).toBe(false);
   });
 });
 
