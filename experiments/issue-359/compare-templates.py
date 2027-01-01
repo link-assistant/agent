@@ -61,9 +61,9 @@ def key(name):
     return Path(name).stem.replace("_", "-")
 
 
-def compare(language, root, local):
-    tree, truncated, *files = (EVIDENCE / f"{language}.tree").read_text().splitlines()
-    actual = sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file())
+def compare(language, root, local, evidence=EVIDENCE):
+    tree, truncated, *files = (evidence / f"{language}.tree").read_text().splitlines()
+    actual = sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file() and ".git" not in p.relative_to(root).parts)
     if truncated != "false" or sorted(files) != actual:
         raise ValueError(f"Incomplete archive for {tree}")
     index = {key(p): p for p in local if p.startswith(("scripts/", "js/tests/"))}
@@ -74,7 +74,7 @@ def compare(language, root, local):
         name = key(path)
         match = next((p for p in (path, f"{language}/{path}") if p in local), None)
         if not match and path.startswith(("scripts/", ".github/workflows/")):
-            alias = EQUIVALENTS.get(name, name)
+            alias = EQUIVALENTS.get((language, name), EQUIVALENTS.get(name, name))
             if name == "release":
                 alias = "rust" if language == "rust" else "js"
             match = index.get(alias)
@@ -89,16 +89,16 @@ def compare(language, root, local):
             yield (language, "-", "", 0, path, digest, count, "", ",".join(sorted(features)))
 
 
-def main():
+def main(evidence=EVIDENCE):
     files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
     local = {path: inspect(Path(path)) for path in files
              if not path.startswith("dev/log/") and Path(path).is_file()}
     output = ["template\tpath\tsha256\tlines\tagent\tagent_sha256\tagent_lines\tonly_template\tonly_agent"]
     for language in ("js", "rust", "python"):
-        for row in compare(language, Path(sys.argv[1]) / language, local):
+        for row in compare(language, Path(sys.argv[1]) / language, local, evidence):
             output.append("\t".join(map(str, row)))
     raw = ("\n".join(output) + "\n").encode()
-    (EVIDENCE / "comparison.tsv.gz").write_bytes(gzip.compress(raw, mtime=0))
+    (evidence / "comparison.tsv.gz").write_bytes(gzip.compress(raw, mtime=0))
 
 
 if __name__ == "__main__":
