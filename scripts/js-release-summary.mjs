@@ -17,11 +17,9 @@ export function jsReleaseSummary({
   formatOutcome = 'skipped',
   version = '',
 } = {}) {
-  const postStepFailed = [
-    recoverOutcome,
-    createOutcome,
-    formatOutcome,
-  ].includes('failure');
+  const postStepFailed = [recoverOutcome, createOutcome, formatOutcome].some(
+    (outcome) => ['failure', 'cancelled'].includes(outcome)
+  );
   let status;
 
   if (alreadyComplete && publishOutcome === 'skipped') {
@@ -31,12 +29,16 @@ export function jsReleaseSummary({
       'npm publication unverified. Check the exact version before retrying.';
   } else if (!published) {
     status = 'Not published to npm';
-  } else if (postStepFailed || publishOutcome === 'failure') {
-    status = 'Published to npm; post-publish steps incomplete';
-  } else if (recovered || createOutcome === 'success') {
+  } else if (
+    !postStepFailed &&
+    ((recovered && publishOutcome === 'skipped') ||
+      (createOutcome === 'success' &&
+        formatOutcome === 'success' &&
+        publishOutcome === 'success'))
+  ) {
     status = 'Published to npm; GitHub release completed';
   } else {
-    status = 'Published to npm; GitHub release already existed';
+    status = 'Published to npm; post-publish steps incomplete';
   }
 
   return `## JS release outcome\n\n| Version | Status |\n| --- | --- |\n| ${version || 'unknown'} | ${status} |\n`;

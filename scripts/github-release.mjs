@@ -21,35 +21,28 @@ export function extractReleaseNotes(changelog, version) {
   return collecting ? notes.join('\n').trim() : null;
 }
 
-export async function createOrFindRelease({ create, read, tag }) {
-  try {
-    await create();
-    return true;
-  } catch (error) {
-    // A generic 422 (Validation Failed) can mean an invalid tag or oversized
-    // body. Only a successful lookup of this exact public release is evidence
-    // that a previous attempt already created it.
-    try {
-      const release = await read();
-      if (
-        release.tag_name === tag &&
-        Number.isSafeInteger(release.id) &&
-        release.id > 0 &&
-        release.draft === false
-      ) {
-        return false;
-      }
-    } catch {
-      // Preserve the create failure when lookup also fails (including 401/403).
-    }
-    throw error;
+// An API error is not a missing release. A draft or a prerelease cannot
+// satisfy a stable release, even when its body has the expected badge.
+export function requirePublicRelease(release, tag) {
+  if (!Number.isSafeInteger(release?.id) || release.id <= 0) {
+    throw new Error('GitHub release response has no valid release ID');
   }
+  if (
+    release.tag_name !== tag ||
+    release.draft !== false ||
+    typeof release.prerelease !== 'boolean' ||
+    (release.prerelease && !/v\d+\.\d+\.\d+-/.test(tag))
+  ) {
+    throw new Error(
+      `Expected a public GitHub release for ${tag}. Check the tag, draft and prerelease settings before retrying.`
+    );
+  }
+  return release;
 }
 
-export async function findReleaseId(read) {
-  let release;
+export async function readPublicRelease(read, tag) {
   try {
-    release = await read();
+    return requirePublicRelease(await read(), tag);
   } catch (error) {
     const diagnostic = [error.message, error.stderr, error.result?.stderr].join(
       '\n'
@@ -59,8 +52,27 @@ export async function findReleaseId(read) {
     }
     throw error;
   }
-  if (!Number.isSafeInteger(release.id) || release.id <= 0) {
-    throw new Error('GitHub release response has no valid release ID');
+}
+
+export async function createOrFindRelease({ create, read, tag }) {
+  let created;
+  try {
+    created = await create();
+  } catch (error) {
+    // A generic 422 can also mean invalid input. Only an exact public
+    // release confirms the previous write landed.
+    try {
+      requirePublicRelease(await read(), tag);
+      return false;
+    } catch {
+      throw error;
+    }
   }
-  return String(release.id);
+  requirePublicRelease(created, tag);
+  return true;
+}
+
+export async function findReleaseId(read, tag) {
+  const release = await readPublicRelease(read, tag);
+  return release ? String(release.id) : null;
 }

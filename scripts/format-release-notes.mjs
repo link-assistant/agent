@@ -117,9 +117,9 @@ try {
       }
     }
   } else {
-    console.log('⚠️ Could not parse changes from release notes');
-    console.log('   Looking for pattern: ### [Major|Minor|Patch] Changes');
-    process.exit(0);
+    throw new Error(
+      'Expected a Changesets heading and bullet in the JS release notes'
+    );
   }
 
   // Clean up the description:

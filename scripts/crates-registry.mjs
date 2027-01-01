@@ -54,7 +54,10 @@ export async function isCrateVersionPublished(
 ) {
   const response = await fetchFn(
     buildCrateVersionUrl(crateName, version, registryUrl),
-    { headers: { 'user-agent': DEFAULT_USER_AGENT } }
+    {
+      headers: { 'user-agent': DEFAULT_USER_AGENT },
+      signal: globalThis.AbortSignal.timeout(15000),
+    }
   );
 
   if (response.status === 404) {
@@ -68,5 +71,13 @@ export async function isCrateVersionPublished(
   }
 
   const metadata = await response.json();
-  return metadata?.version?.num === version;
+  if (
+    metadata?.version?.num !== version ||
+    metadata.version.crate !== crateName
+  ) {
+    throw new Error(
+      `Invalid crates.io version document for ${crateName}@${version}`
+    );
+  }
+  return true;
 }

@@ -2,7 +2,11 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { isPackageVersionPublished } from '../../scripts/npm-registry.mjs';
-import { publishWithRetry } from '../../scripts/publish-retry.mjs';
+import { buildAuthFailureGuidance } from '../../scripts/publish-failure-classifier.mjs';
+import {
+  isAlreadyPublishedError,
+  publishWithRetry,
+} from '../../scripts/publish-retry.mjs';
 import { jsReleaseSummary } from '../../scripts/js-release-summary.mjs';
 
 const name = '@link-assistant/agent';
@@ -70,13 +74,14 @@ test('a staged npm conflict verifies without another write', async () => {
   expect(result.publishCommandSucceeded).toBe(false);
 });
 
-test('a lost response checks visibility before attempting another upload', async () => {
+test('a lost response tolerates propagation without another upload', async () => {
+  let probes = 0;
   const result = await publishWithRetry({
     publish: async () => ({
       success: false,
       error: new Error('connection reset'),
     }),
-    verify: async () => true,
+    verify: async () => ++probes === 3,
     sleepFn: async () => {},
   });
   expect(result.success).toBe(true);
@@ -103,13 +108,13 @@ test('a registry outage cannot be reported as a missing version', async () => {
   ).toContain('unverified');
 });
 
-test('the registry probe checks the exact version and never prints credentials', async () => {
+test('the registry probe checks the exact version and omits the private registry URL', async () => {
   const traces = [];
   const options = {
-    registryUrl: 'https://user:private@registry.example/prefix/',
+    registryUrl: 'https://registry.example/private/',
     fetchFn: async (url, init) => {
       expect(new URL(url).pathname).toBe(
-        '/prefix/@link-assistant%2Fagent/0.33.0'
+        '/private/@link-assistant%2Fagent/0.33.0'
       );
       expect(init.headers['cache-control']).toBe('no-cache');
       expect(init.signal).toBeDefined();
@@ -143,5 +148,42 @@ test('both lockfiles resolve the same direct glob, ignore and minimatch versions
   for (const dep of ['glob', 'ignore', 'minimatch']) {
     const resolved = npm[`node_modules/${dep}`].version;
     expect(bun).toContain(`["${dep}@${resolved}"`);
+  }
+});
+
+test('a zero-package status does not turn authentication failure into a conflict', () => {
+  expect(
+    isAlreadyPublishedError('0 packages are already published.\nnpm error 403')
+  ).toBe(false);
+  expect(buildAuthFailureGuidance(name)).toContain('js.yml');
+  expect(buildAuthFailureGuidance(name)).not.toContain('NPM_TOKEN');
+});
+
+test('a failed pre-retry registry read forbids another upload', async () => {
+  const result = await publishWithRetry({
+    publish: async () => ({
+      success: false,
+      error: new Error('command failed'),
+    }),
+    verify: async () => {
+      throw new Error('HTTP 503');
+    },
+    sleepFn: async () => {},
+  });
+  expect(result.success).toBe(false);
+  expect(result.publishAttempts).toBe(1);
+  expect(result.error.verificationFailed).toBe(true);
+});
+
+test('summaries cannot infer release completion from skipped or cancelled formatting', () => {
+  for (const formatOutcome of ['skipped', 'cancelled']) {
+    expect(
+      jsReleaseSummary({
+        published: true,
+        publishOutcome: 'success',
+        createOutcome: 'success',
+        formatOutcome,
+      })
+    ).toContain('incomplete');
   }
 });

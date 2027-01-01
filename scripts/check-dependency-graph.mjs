@@ -4,7 +4,12 @@ import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { describe, githubApi, HttpError } from './github-api.mjs';
 
-export async function graphAvailable(request, env, trace = console.error) {
+export async function graphAvailable(
+  request,
+  env,
+  trace = console.error,
+  notice = () => {}
+) {
   const pr = env.GITHUB_EVENT_NAME === 'pull_request';
   const base = pr ? env.BASE_SHA : env.GITHUB_BEFORE_SHA;
   const head = pr ? env.HEAD_SHA : env.GITHUB_SHA;
@@ -40,7 +45,7 @@ export async function graphAvailable(request, env, trace = console.error) {
     if (!pr) {
       throw new Error(message, { cause: error });
     }
-    console.log(`::notice::${message}`);
+    notice(`::notice::${message}`);
     return false;
   }
 }
@@ -53,6 +58,11 @@ if (
     token: process.env.GITHUB_TOKEN,
     apiUrl: process.env.GITHUB_API_URL,
   });
-  const available = await graphAvailable(request, process.env);
+  const available = await graphAvailable(
+    request,
+    process.env,
+    console.error,
+    console.log
+  );
   appendFileSync(process.env.GITHUB_OUTPUT, `available=${available}\n`);
 }

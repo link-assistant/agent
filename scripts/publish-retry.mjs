@@ -130,6 +130,16 @@ function shouldVerify({ success, error, output, log }) {
   if (success) {
     return true;
   }
+  // The server may have committed the upload before the connection failed.
+  if (
+    !error?.nonRetryable &&
+    /ECONNRESET|ETIMEDOUT|EPIPE|socket hang up|premature close|E50[024]|connection reset|fetch failed/i.test(
+      [error?.code, error?.message, output].join(' ')
+    )
+  ) {
+    log('Publish response lost. Verifying without another upload.');
+    return true;
+  }
   if (!isAlreadyPublishedError(output || error?.message || '')) {
     return false;
   }

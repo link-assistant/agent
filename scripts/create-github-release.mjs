@@ -103,10 +103,14 @@ try {
 
   const created = await createOrFindRelease({
     tag,
-    create: () =>
-      $`gh api repos/${repository}/releases -X POST --input -`.run({
-        stdin: payload,
-      }),
+    create: async () => {
+      const result =
+        await $`gh api repos/${repository}/releases -X POST --input -`.run({
+          stdin: payload,
+          capture: true,
+        });
+      return JSON.parse(result.stdout);
+    },
     read: async () => {
       const result =
         await $`gh api repos/${repository}/releases/tags/${tag}`.run({

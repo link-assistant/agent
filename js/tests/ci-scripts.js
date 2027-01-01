@@ -378,7 +378,7 @@ describe('publishWithRetry', () => {
         if (publishes < 2) {
           return {
             success: false,
-            error: new Error('socket hang up'),
+            error: new Error('temporary build failure'),
             output: '',
           };
         }
@@ -684,15 +684,18 @@ describe('crates-registry', () => {
     const fetchFn = async () => ({
       ok: true,
       status: 200,
-      json: async () => ({ version: { num: '0.9.2' } }),
+      json: async () => ({ version: { num: '0.9.2', crate: 'crate' } }),
     });
 
     expect(await isCrateVersionPublished('crate', '0.9.2', { fetchFn })).toBe(
       true
     );
-    expect(await isCrateVersionPublished('crate', '0.9.3', { fetchFn })).toBe(
-      false
-    );
+    await expect(
+      isCrateVersionPublished('crate', '0.9.3', { fetchFn })
+    ).rejects.toThrow('Invalid crates.io');
+    await expect(
+      isCrateVersionPublished('other', '0.9.2', { fetchFn })
+    ).rejects.toThrow('Invalid crates.io');
   });
 
   test('treats a 404 as not published', async () => {

@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+import { readPublicRelease } from './github-release.mjs';
 import { isPackageVersionPublished } from './npm-registry.mjs';
 import { hasFormattedNpmBadge, npmVersionBadge } from './release-badge.mjs';
 
@@ -94,20 +95,14 @@ async function main() {
   const state = await recoverJsRelease({
     expectedBadge: npmVersionBadge(name, version),
     isPublished: () => isPackageVersionPublished(name, version),
-    getRelease: async () => {
-      try {
+    getRelease: () =>
+      readPublicRelease(async () => {
         const { stdout } = await execFile('gh', [
           'api',
           `repos/${repository}/releases/tags/${tag}`,
         ]);
         return JSON.parse(stdout);
-      } catch (error) {
-        if (String(error.stderr).includes('HTTP 404')) {
-          return null;
-        }
-        throw error;
-      }
-    },
+      }, tag),
     onPublished: () => {
       setOutput('published', 'true');
       setOutput('published_version', version);
