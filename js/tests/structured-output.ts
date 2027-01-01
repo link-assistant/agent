@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { decode, decodeLine, encode } from 'lino-objects-codec';
@@ -75,7 +76,7 @@ async function runGateway({
   schemaFile,
 }: {
   args?: string[];
-  responses: Response[];
+  responses: Array<Response | ((url: URL) => Response)>;
   native?: boolean;
   tools?: boolean;
   continued?: boolean;
@@ -85,6 +86,14 @@ async function runGateway({
 }) {
   const directory = await mkdtemp(join(tmpdir(), 'agent-structured-output-'));
   const requests: Record<string, any>[] = [];
+  const linked = args.includes('--conversation-history-as-a-file-link');
+  const snapshots: string[] = [];
+  function historyURL() {
+    const url = requests
+      .at(-1)
+      ?.messages?.[0]?.content?.match(/file:\/\/[^\s]+/)?.[0];
+    return url && new URL(url);
+  }
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
@@ -92,10 +101,11 @@ async function runGateway({
       if (!request.url.endsWith('/v1/chat/completions'))
         return new Response(null, { status: 404 });
       requests.push((await request.json()) as Record<string, any>);
-      return (
-        responses[requests.length - 1] ??
-        new Response('Unexpected request', { status: 400 })
-      );
+      if (linked && historyURL())
+        snapshots.push(await readFile(historyURL(), 'utf8'));
+      const response = responses[requests.length - 1];
+      if (typeof response === 'function') return response(historyURL());
+      return response ?? new Response('Unexpected request', { status: 400 });
     },
   });
   try {
@@ -116,7 +126,7 @@ async function runGateway({
         '--model',
         `schema-gateway/${model}`,
         ...(args[0] === 'run' ? [] : ['--compact-json']),
-        '--no-summarize-session',
+        ...(linked ? [] : ['--no-summarize-session']),
         '--no-generate-title',
         '--no-retry-on-rate-limits',
         ...(serverMode ? [] : ['--no-server']),
@@ -177,6 +187,11 @@ async function runGateway({
     const events = parse(stdout);
     return {
       status,
+      snapshots,
+      history:
+        linked && historyURL()
+          ? await readFile(historyURL(), 'utf8')
+          : undefined,
       stdout,
       events,
       stderr,
@@ -603,3 +618,162 @@ test('unified prompt parts deliver text data URLs and per-frame options to the m
     false
   );
 });
+
+const linkHistory = '--conversation-history-as-a-file-link';
+test('file history rolls the actual HTTP prompt while preserving the full default JSONL including the last reply', async () => {
+  const run = await runGateway({
+    serverMode: true,
+    args: [
+      linkHistory,
+      '--conversation-history-context-percent',
+      '0.01',
+      '--system-message',
+      'Stay focused.',
+    ],
+    continued: true,
+    responses: [replyText('first answer'), replyText('second answer')],
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(run.requests).toHaveLength(2);
+  const [first, second] = run.requests.map((r) => r.messages);
+  expect(first[0].role).toBe('system');
+  expect(first[0].content).toContain('file://');
+  expect(first[0].content).toContain('.unified-opencode.jsonl');
+  expect(first[0].content).toContain('Stay focused.');
+  expect(second[0]).toEqual(first[0]);
+  expect(second.slice(1)).toEqual([
+    { role: 'user', content: 'Give another verdict' },
+  ]);
+  const texts = (file: string) =>
+    file
+      .trimEnd()
+      .split('\n')
+      .map(
+        (line) => JSON.parse(line).parts.find((p) => p.type === 'text').text
+      );
+  expect(texts(run.snapshots[0])).toEqual(['Give a verdict']);
+  expect(texts(run.snapshots[1])).toEqual([
+    'Give a verdict',
+    'first answer',
+    'Give another verdict',
+  ]);
+  expect(texts(run.history!)).toEqual([
+    'Give a verdict',
+    'first answer',
+    'Give another verdict',
+    'second answer',
+  ]);
+}, 30000);
+
+test('reset preserves an exact prefix between resets and projects Codex independently of Pi stdin', async () => {
+  const run = await runGateway({
+    args: [
+      linkHistory,
+      '--protocol',
+      'pi',
+      '--conversation-history-mode',
+      'reset',
+      '--conversation-history-max-messages',
+      '4',
+      '--conversation-history-format',
+      'json',
+      '--conversation-history-standard',
+      'codex',
+      '--prompt-preset',
+      'empty',
+    ],
+    stdin: ['one', 'two', 'three', 'four']
+      .map((message) => JSON.stringify({ type: 'prompt', message }) + '\n')
+      .join(''),
+    responses: ['A', 'B', 'C', 'D'].map((text) => replyText(text)),
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(run.requests).toHaveLength(4);
+  const [one, two, three, four] = run.requests.map((r) => r.messages);
+  expect(two.slice(0, one.length)).toEqual(one);
+  expect(three).toEqual([one[0], { role: 'user', content: 'three' }]);
+  expect(four.slice(0, three.length)).toEqual(three);
+  expect(
+    JSON.parse(run.history!).map((r) => r.payload.content[0].text)
+  ).toEqual(['one', 'A', 'two', 'B', 'three', 'C', 'four', 'D']);
+}, 30000);
+
+test('file history keeps a complete call/result pair across tool steps and writes Pi Links Notation', async () => {
+  const run = await runGateway({
+    args: [
+      linkHistory,
+      '--conversation-history-max-messages',
+      '1',
+      '--conversation-history-format',
+      'lino',
+      '--conversation-history-standard',
+      'pi',
+      '--tool-preset',
+      'pi',
+    ],
+    responses: [
+      replyTool('read', '{"path":"missing.txt"}'),
+      replyText('Recovered'),
+    ],
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(run.requests).toHaveLength(2);
+  const [call, result] = run.requests[1].messages.slice(-2);
+  expect(call.tool_calls[0].id).toBe(result.tool_call_id);
+  const rows = run
+    .history!.trimEnd()
+    .split('\n')
+    .map((notation) => decodeLine({ notation }));
+  expect(rows.map((r) => r.message?.role ?? r.type)).toEqual([
+    'session',
+    'user',
+    'assistant',
+    'toolResult',
+    'assistant',
+  ]);
+  expect(rows[3].message.isError).toBe(true);
+}, 30000);
+
+test('file history reports provider overflow without requesting a compaction', async () => {
+  const run = await runGateway({
+    args: [linkHistory],
+    responses: [
+      Response.json(
+        {
+          error: {
+            message: 'maximum context length is 100 tokens',
+            code: 'context_length_exceeded',
+          },
+        },
+        { status: 400 }
+      ),
+    ],
+  });
+  expect(run.status, run.context).toBe(1);
+  expect(run.requests).toHaveLength(1);
+  expect(run.history).toContain('ContextOverflowError');
+}, 30000);
+
+test('the read tool can retrieve a request evicted from the live window', async () => {
+  const run = await runGateway({
+    args: [
+      linkHistory,
+      '--conversation-history-max-messages',
+      '1',
+      '--conversation-history-format',
+      'json',
+    ],
+    stdin: 'Remember the word kumquat\nWhat was the word?\n',
+    responses: [
+      replyText('OK'),
+      (url) =>
+        replyTool('read', JSON.stringify({ filePath: fileURLToPath(url) })),
+      replyText('kumquat'),
+    ],
+  });
+  expect(run.status, run.context).toBe(0);
+  expect(JSON.stringify(run.requests[1].messages)).not.toContain('kumquat');
+  const result = run.requests[2].messages.at(-1);
+  expect(result.role).toBe('tool');
+  expect(result.content).toContain('Remember the word kumquat');
+}, 30000);

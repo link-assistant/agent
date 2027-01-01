@@ -52,6 +52,11 @@ import {
   supportsNativeOutput,
 } from './structured-output';
 import {
+  compactionContextLimit,
+  estimateInputTokens,
+  saveHistory,
+  prepareHistory,
+  requestMessages,
   resolveModel,
   resolveSystemPrompt,
   resolveTools,
@@ -313,6 +318,8 @@ export namespace SessionPrompt {
 
     using _ = defer(() => cancel(sessionID));
 
+    const history = config.history;
+    let historyDirty = false;
     let step = 0;
     let finalizingUserID: string | undefined;
     let forceToolForUserID: string | undefined;
@@ -320,7 +327,13 @@ export namespace SessionPrompt {
       log.info(() => ({ message: 'loop', step, sessionID }));
       await Bus.publish(Session.Event.BeforeStep, { sessionID, step });
       if (abort.aborted) break;
-      let msgs = await MessageV2.filterCompacted(MessageV2.stream(sessionID));
+      let msgs = history
+        ? await Session.messages({ sessionID })
+        : await MessageV2.filterCompacted(MessageV2.stream(sessionID));
+      const historyFile = history
+        ? await saveHistory(sessionID, msgs, history)
+        : undefined;
+      historyDirty = false;
 
       let lastUser: MessageV2.User | undefined;
       let lastAssistant: MessageV2.Assistant | undefined;
@@ -491,27 +504,9 @@ export namespace SessionPrompt {
         // Re-throw the error so it can be handled by the caller
         throw error;
       }
-      // Resolve compaction model context limit for overflow detection (#219)
-      let compactionModelContextLimit: number | undefined;
-      const compactionModelConfig = lastUser.compactionModel;
-      if (compactionModelConfig && !compactionModelConfig.useSameModel) {
-        try {
-          const compactionModelResolved = await Provider.getModel(
-            compactionModelConfig.providerID,
-            compactionModelConfig.modelID
-          );
-          compactionModelContextLimit =
-            compactionModelResolved.info?.limit?.context;
-        } catch {
-          // If compaction model can't be resolved, fall back to default safety margin
-          log.info(() => ({
-            message:
-              'could not resolve compaction model for context limit — using default safety margin',
-            compactionProviderID: compactionModelConfig.providerID,
-            compactionModelID: compactionModelConfig.modelID,
-          }));
-        }
-      }
+      const compactionModelContextLimit = history
+        ? undefined
+        : await compactionContextLimit(lastUser);
 
       const task = tasks.pop();
 
@@ -640,7 +635,7 @@ export namespace SessionPrompt {
       }
 
       // pending compaction
-      if (task?.type === 'compaction') {
+      if (!history && task?.type === 'compaction') {
         // Use compaction model cascade if configured (#232)
         const compactionModelConfig = lastUser.compactionModel;
         const cascade = compactionModelConfig?.compactionModels;
@@ -750,30 +745,9 @@ export namespace SessionPrompt {
       }
 
       // context overflow, needs compaction
-      // Count input tokens from message content as fallback for providers
-      // that return 0 token counts (e.g., Nvidia/nemotron via OpenCode).
-      // Uses real BPE tokenization (gpt-tokenizer) when available, falls back
-      // to character-based heuristic (~4 chars/token) for unknown tokenizers.
-      // @see https://github.com/link-assistant/agent/issues/249
-      const messageContent = msgs
-        .map((m) =>
-          m.parts
-            .map((p) => {
-              if (p.type === 'text') return p.text;
-              if (
-                p.type === 'tool' &&
-                p.state.status === 'completed' &&
-                !p.state.time.compacted
-              )
-                return p.state.output;
-              return '';
-            })
-            .join('')
-        )
-        .join('');
-      const tokenResult = Token.countTokens(messageContent);
-      const estimatedInputTokens = tokenResult.count;
+      let estimatedInputTokens = history ? 0 : estimateInputTokens(msgs);
       if (
+        !history &&
         lastFinished &&
         lastFinished.summary !== true &&
         SessionCompaction.isOverflow({
@@ -827,6 +801,7 @@ export namespace SessionPrompt {
         messages: msgs,
         agent,
       });
+      historyDirty = true;
       const processor = SessionProcessor.create({
         assistantMessage: (await Session.updateMessage({
           id: Identifier.occurrence(
@@ -917,29 +892,23 @@ export namespace SessionPrompt {
         });
       }
 
-      // Pre-convert messages to ModelMessage format (async in AI SDK 6.0+)
-      const modelMessages = await MessageV2.toModelMessage(
-        msgs.filter((m) => {
-          if (m.info.role !== 'assistant' || m.info.error === undefined) {
-            return true;
-          }
-          if (
-            MessageV2.AbortedError.isInstance(m.info.error) &&
-            m.parts.some(
-              (part) => part.type !== 'step-start' && part.type !== 'reasoning'
-            )
-          ) {
-            return true;
-          }
+      if (history && historyFile) {
+        const window = prepareHistory({
+          options: history,
+          file: historyFile,
+          msgs,
+          system,
+          tools,
+          providerID: model.providerID,
+          context: model.info?.unlimited
+            ? undefined
+            : model.info?.limit?.context,
+        });
+        msgs = window.messages;
+        estimatedInputTokens = window.estimatedInputTokens;
+      }
 
-          return false;
-        }),
-        { providerID: model.providerID, modelID: model.modelID }
-      );
-      // Defensive check: ensure modelMessages is iterable (AI SDK 6.0.1 compatibility fix)
-      const safeModelMessages = Array.isArray(modelMessages)
-        ? modelMessages
-        : [];
+      const safeModelMessages = await requestMessages(msgs, model);
 
       // Verbose logging: output request details for debugging
       if (isVerbose()) {
@@ -1171,7 +1140,13 @@ export namespace SessionPrompt {
       }
       continue;
     }
-    SessionCompaction.prune({ sessionID });
+    if (history && historyDirty)
+      await saveHistory(
+        sessionID,
+        await Session.messages({ sessionID }),
+        history
+      );
+    if (!history) SessionCompaction.prune({ sessionID });
     for await (const item of MessageV2.stream(sessionID)) {
       // Cancellation can precede creation of the first assistant message.
       if (item.info.role === 'user' && !abort.aborted) continue;

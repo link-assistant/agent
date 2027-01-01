@@ -1,6 +1,6 @@
 import { errorText } from '../util/error-text.ts';
 
-function piUsage(tokens = {}, cost = 0) {
+export function piUsage(tokens = {}, cost = 0) {
   const { input = 0, output = 0, reasoning = 0, cache = {} } = tokens;
   const { read = 0, write = 0 } = cache;
   return {

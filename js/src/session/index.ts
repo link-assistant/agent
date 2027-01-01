@@ -1,3 +1,6 @@
+import path from 'node:path';
+import { Global } from '../global';
+import { removeHistory } from './history-file';
 import { Decimal } from 'decimal.js';
 import { FileTime } from '../file/time';
 import z from 'zod';
@@ -348,6 +351,7 @@ export namespace Session {
         }
         await Storage.remove(msg);
       }
+      await removeHistory(path.join(Global.Path.data, 'history'), sessionID);
       await Storage.remove(['session', project.id, sessionID]);
       FileTime.clear(sessionID);
       Bus.publish(Event.Deleted, {

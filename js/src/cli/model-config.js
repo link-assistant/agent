@@ -243,12 +243,14 @@ export async function parseModelConfig(
   }
 
   // Parse compaction model (#219)
-  const compactionModelResult = await parseCompactionModelConfig(
-    argv,
-    providerID,
-    modelID,
-    defaultOptions
-  );
+  const compactionModelResult = argv['conversation-history-as-a-file-link']
+    ? undefined
+    : await parseCompactionModelConfig(
+        argv,
+        providerID,
+        modelID,
+        defaultOptions
+      );
 
   // Handle --use-existing-claude-oauth option
   // This reads OAuth credentials from ~/.claude/.credentials.json (Claude Code CLI)

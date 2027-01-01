@@ -1,3 +1,4 @@
+import type { HistoryOptions } from '../session/history-window';
 import type { ToolPreset } from '../tool/presets';
 /**
  * Centralized agent configuration using makeConfig from lino-arguments.
@@ -33,6 +34,7 @@ const dryRunOption = sharedOption('dry-run');
  * Resolved agent configuration interface.
  */
 export interface AgentConfig {
+  history?: HistoryOptions;
   verbose: boolean;
   dryRun: boolean;
   generateTitle: boolean;
@@ -127,6 +129,7 @@ export const COMPAT_DEFAULTS = {
  */
 function defaultConfig(): AgentConfig {
   return {
+    history: undefined,
     verbose: truthyEnv('LINK_ASSISTANT_AGENT_VERBOSE'),
     dryRun: truthyEnv('LINK_ASSISTANT_AGENT_DRY_RUN'),
     generateTitle: truthyEnv('LINK_ASSISTANT_AGENT_GENERATE_TITLE'),

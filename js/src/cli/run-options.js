@@ -237,6 +237,51 @@ export function buildRunOptions(yargs, defaultOptions = {}) {
           'Generate AI session summaries (default: true). Use --no-summarize-session to disable. Automatically off for a model declared as having no context limit (`unlimited: true` or `limit.context: null` in the provider config).',
         default: true,
       })
+      .option('conversation-history-as-a-file-link', {
+        type: 'boolean',
+        default: false,
+        description:
+          'Link a private full history file in the system prompt and roll context without compaction.',
+      })
+      .option('conversation-history-mode', {
+        type: 'string',
+        choices: ['continuous', 'reset'],
+        default: 'continuous',
+        description:
+          'Drop oldest messages continuously or reset the history at the threshold.',
+      })
+      .option('conversation-history-context-percent', {
+        type: 'number',
+        requiresArg: true,
+        default: 75,
+        description:
+          'Estimated percentage of model context for the input window (0 < percent <= 100).',
+      })
+      .option('conversation-history-min-messages', {
+        type: 'number',
+        requiresArg: true,
+        default: 1,
+        description:
+          'Minimum recent messages to retain in continuous mode, even over budget.',
+      })
+      .option('conversation-history-max-messages', {
+        type: 'number',
+        requiresArg: true,
+        description:
+          'Optional maximum number of recent messages before rolling.',
+      })
+      .option('conversation-history-format', {
+        type: 'string',
+        choices: ['json', 'jsonl', 'lino'],
+        default: 'jsonl',
+        description: 'History file encoding, independent of stdin and stdout.',
+      })
+      .option('conversation-history-standard', {
+        type: 'string',
+        choices: protocols,
+        default: 'unified-opencode',
+        description: 'History record standard, independent of --protocol.',
+      })
       .option('compaction-model', {
         type: 'string',
         description:
